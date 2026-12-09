@@ -1,65 +1,68 @@
 # Camera Surveillance
 
-Enregistrement en boucle et tableau de bord pour **vos propres** caméras, sous Windows 10/11, avec des outils libres et officiels.
+*Read this in [French / en français](README.fr.md).*
 
-*English summary: a Windows tool that records your own cameras in a loop (RTSP/ONVIF, USB, or cameras that only work through their Android app, run in Google's official Android Emulator), with a local web dashboard (live view, rewind, motion markers, clip export, storage per camera) and a network scanner that finds RTSP/ONVIF cameras on your private network. Everything runs locally; passwords are never stored in clear text. The documentation below is in French.*
+**Loop recording and a local dashboard for your own cameras, on Windows 10/11, using free and official tools.**
 
-## Ce que ça fait
-- **Enregistrement en boucle** par caméra, fichiers de 10 minutes, durée de conservation réglable (les plus vieux sont supprimés, réserve de disque respectée).
-- **Tableau de bord local** (`http://127.0.0.1:8765`, uniquement cet ordinateur) : direct, retour en arrière sur la ligne de temps, repères de mouvement, zoom, extraction de clips, mosaïque, espace disque détaillé par caméra.
-- **Types de caméras** :
-  - **RTSP / ONVIF** (Hikvision, Dahua, Reolink, Tapo, Axis, Foscam…) : FFmpeg copie le flux sans le réencoder (très léger).
-  - **USB** (de cet ordinateur, ou d'un autre PC du réseau via le kit `kit-autre-pc`) : encodage matériel NVIDIA si disponible.
-  - **Caméras « application seulement »** (qui n'ont pas de flux RTSP, p. ex. certaines caméras Wi-Fi avec l'application OSAIO) : l'application tourne dans l'émulateur Android officiel de Google, sans fenêtre, et son écran est enregistré.
-  - Flux HTTP/MJPEG (téléphone, Raspberry Pi…).
-- **Recherche automatique** (`scripts\Chercher-Cameras.cmd`, ou ➕ Caméra dans le tableau de bord) : trouve les caméras RTSP/ONVIF de vos réseaux privés ; **vous choisissez** celles à ajouter.
-- **Arrière-plan** : tout démarre sans fenêtre ; démarrage automatique à l'ouverture de session (facultatif).
+## What it does
+- **Loop recording** per camera: 10-minute files, configurable retention (oldest files are deleted first, a free-disk reserve is respected).
+- **Local dashboard** (`http://127.0.0.1:8765`, this computer only): live view, rewind on a timeline, motion markers, zoom, clip export, camera mosaic, per-camera storage breakdown.
+- **Camera types**
+  - **RTSP / ONVIF** (Hikvision, Dahua, Reolink, Tapo, Axis, Foscam…): FFmpeg copies the stream without re-encoding (very light).
+  - **USB** (on this PC, or on another PC of your network with the `kit-autre-pc` kit): NVIDIA hardware encoding when available.
+  - **"App-only" cameras** (no RTSP stream, e.g. some Wi-Fi cameras that only work with the OSAIO app): the app runs in Google's official Android Emulator, headless, and its screen is recorded.
+  - HTTP/MJPEG streams (phone, Raspberry Pi…).
+- **Network discovery** (`scripts\Chercher-Cameras.cmd`, or ➕ Camera in the dashboard): finds RTSP/ONVIF cameras on your private networks; **you choose** which ones to add.
+- **Background operation**: everything starts without a window; optional autostart at logon.
 
-## Installation
-Prérequis : Windows 10/11 64 bits, PowerShell 5.1 (inclus dans Windows), Python 3.9+, FFmpeg. Pour les caméras « application » : virtualisation activée (BIOS + fonctionnalité Windows *Plateforme de l'hyperviseur Windows*), ~12 Go libres pendant l'installation, ~7 Go ensuite.
+## Install
+Requirements: 64-bit Windows 10/11, Windows PowerShell 5.1 (built in), Python 3.9+, FFmpeg. For app-only cameras: hardware virtualization enabled (BIOS + the Windows *Windows Hypervisor Platform* feature), about 12 GB free during installation, about 7 GB afterwards.
 
 ```powershell
-git clone <adresse du dépôt> CameraSurveillance
+git clone https://github.com/Sd-tech-Sol/camera-surveillance-app CameraSurveillance
 cd CameraSurveillance
-.\Installer.ps1 -Verifier                  # ne télécharge rien : vérifie les prérequis et les adresses
-.\Installer.ps1 -InstallerDependances      # installe Python et FFmpeg avec winget s'ils manquent (puis rouvrir PowerShell)
-.\Installer.ps1                            # installation complète
-.\Installer.ps1 -SansAndroid               # caméras RTSP / USB seulement (~110 Mo, aucun émulateur)
+.\Installer.ps1 -Verifier                  # downloads nothing: checks prerequisites and download addresses
+.\Installer.ps1 -InstallerDependances      # installs Python and FFmpeg with winget if missing (then reopen PowerShell)
+.\Installer.ps1                            # full installation
+.\Installer.ps1 -SansAndroid               # RTSP / USB cameras only (~110 MB, no emulator)
 ```
-Options : `-Dossier D:\Cameras` (où ranger enregistrements et exports), `-DemarrageAuto` (tâche planifiée à l'ouverture de session, votre compte, sans droits élevés).
+Options: `-Dossier D:\Cameras` (where recordings and exports go), `-DemarrageAuto` (scheduled task at logon: your account, no elevated rights).
 
-L'installeur ne télécharge que depuis les sources officielles et **vérifie les sommes de contrôle** : Android Emulator, platform-tools et image Android 14 Google Play depuis `dl.google.com` (SHA-1 du catalogue de Google) ; MediaMTX depuis les versions officielles du projet (version et SHA-256 épinglés dans `Installer.ps1`). Il ne touche ni au pare-feu, ni à Windows Defender, ni au routeur, et ne crée aucun compte.
+The installer downloads only from official sources and **verifies checksums**: Android Emulator, platform-tools and the Android 14 Google Play image from `dl.google.com` (SHA-1 from Google's catalog); MediaMTX from the project's official releases (version and SHA-256 pinned in `Installer.ps1`). It does not touch the firewall, Windows Defender or your router, and creates no account.
 
-### Première utilisation avec une caméra « application »
-1. `.\scripts\Fenetre-Android.ps1` : ouvre l'émulateur avec fenêtre (premier démarrage : 1 à 3 minutes).
-2. Dans l'émulateur : Play Store → installez l'application de votre caméra, **connectez-vous avec votre propre compte**, affichez la caméra en plein écran.
-3. Fermez la fenêtre. Double-clic sur le raccourci **Camera Surveillance** du Bureau : l'enregistrement et le tableau de bord démarrent en arrière-plan.
+### First use with an app-only camera
+1. `.\scripts\Fenetre-Android.ps1` opens the emulator with a window (first boot: 1–3 minutes).
+2. In the emulator: Play Store → install your camera's app, **sign in with your own account**, show the camera full screen.
+3. Close the window. Double-click the **Camera Surveillance** desktop shortcut: recording and the dashboard start in the background.
 
-> L'ouverture automatique de la caméra dans l'application est réglée pour OSAIO (`com.afar.osaio`). Une autre application sera lancée, mais il faudra adapter `Lancer-Camera.ps1` pour qu'elle ouvre la caméra seule.
+> Automatic opening of the camera inside the app is tuned for OSAIO (`com.afar.osaio`). Another app will be launched, but `Lancer-Camera.ps1` would need adapting for it to open the camera by itself.
 
-### Caméras RTSP, USB, réseau
-Tableau de bord → **➕ Caméra** : un aide-mémoire par type, des commandes à copier, la recherche des caméras USB et du réseau. En ligne de commande : `scripts\Ajouter-Camera.ps1` (voir l'en-tête du script). Un exemple de configuration est dans `cameras.exemple.json`.
+### RTSP, USB and network cameras
+Dashboard → **➕ Camera**: a checklist per type, copyable commands, USB and network detection. From the command line: `scripts\Ajouter-Camera.ps1` (see the script header). An example configuration is in `cameras.exemple.json`. (The interface and scripts are in French.)
 
-## Sécurité et vie privée
-- Tout reste **sur votre ordinateur** : le tableau de bord n'écoute que `127.0.0.1` ; le serveur vidéo (MediaMTX) aussi. Aucune télémétrie ajoutée, aucun service externe.
-- **Aucun mot de passe en clair** : ceux des caméras sont chiffrés avec Windows (DPAPI, liés à votre compte Windows) dans `secrets\`. Les adresses de flux ne contiennent jamais de mot de passe. `secrets\`, `cameras.json` et `avd\` (qui contient vos sessions d'applications) sont exclus de git.
-- **Recherche réseau** : n'analyse que des adresses privées (192.168.x.x, 10.x.x.x, 172.16–31.x.x), jamais Internet ; ne devine jamais un mot de passe ; une seule tentative par caméra (pour ne pas la verrouiller) ; vous cochez ce qui est ajouté.
-- Le kit « autre PC » diffuse en RTSP **non chiffré** sur le réseau local, protégé par mot de passe : ne jamais rediriger ce port vers Internet.
-- Le script ne désactive pas le pare-feu ni l'antivirus et ne modifie pas le routeur ni les caméras.
+## Security and privacy
+- Everything stays **on your computer**: the dashboard and the video server (MediaMTX) listen on `127.0.0.1` only. No telemetry added, no external service.
+- **No clear-text passwords**: camera passwords are encrypted with Windows (DPAPI, tied to your Windows account) in `secrets\`. Stream URLs never contain a password. `secrets\`, `cameras.json` and `avd\` (which holds your app sessions) are excluded from git.
+- **Network discovery** scans private addresses only (192.168.x.x, 10.x.x.x, 172.16–31.x.x), never the Internet; it never guesses a password; one attempt per camera (to avoid locking it); you tick what gets added.
+- The "other PC" kit publishes **unencrypted** RTSP on the local network, protected by a password: never forward that port to the Internet.
+- It does not disable the firewall or antivirus, and does not change your router or your cameras. See [SECURITY.md](SECURITY.md).
 
-## Avertissement d'usage
-Utilisez cet outil **uniquement sur des caméras qui vous appartiennent ou dont le propriétaire a donné son accord**, et sur des réseaux que vous avez le droit d'analyser. Filmer ou enregistrer des personnes (voisins, locataires, employés, visiteurs, son) est encadré par la loi (vie privée, consentement, affichage) : renseignez-vous sur les règles de votre pays ou région. L'outil est fourni tel quel, sans garantie (licence MIT).
+## Acceptable use
+Use this tool **only on cameras you own or whose owner has agreed**, and on networks you are allowed to scan. Recording people (neighbours, tenants, employees, visitors, sound) is regulated by law (privacy, consent, signage): check the rules where you live. The software is provided as is, without warranty (MIT license).
 
-## État des tests
-Testé sur un PC Windows 11 : caméra « application » dans l'émulateur (enregistrement 24 h/24, tableau de bord, extraction de clips), USB locale (webcam, avec son), flux RTSP et MJPEG avec **sources de test locales**, recherche réseau avec de fausses caméras (ouverte, protégée, mauvais mot de passe), installation complète dans un dossier neuf. **Non testé** : de vraies caméras IP de marques variées, le partage depuis un second PC réel, d'autres versions de Windows, les cartes graphiques non NVIDIA (repli sur le processeur). Les adresses de flux par marque sont des exemples à vérifier dans la notice de votre caméra. Les retours sont bienvenus.
+## Test status
+Tested on one Windows 11 PC: an app-only camera in the emulator (24/7 recording, dashboard, clip export), a local USB webcam (with sound), RTSP and MJPEG streams from **local test sources**, network discovery with fake cameras (open, password-protected, wrong password), and a full installation into a fresh folder (checksums verified, virtual device created, Android 14 booted). **Not tested**: real IP cameras of various brands, sharing from a real second PC, other Windows versions, non-NVIDIA graphics cards (falls back to CPU). Stream paths per brand are examples to check against your camera's manual. Feedback is welcome.
 
-## Limites
-- Seules les caméras exposant RTSP/ONVIF sont détectées automatiquement ; les autres s'ajoutent à la main.
-- Le PC ne doit pas se mettre en veille pour enregistrer 24 h/24.
-- Chaque émulateur Android supplémentaire consomme environ 3,7 Go de mémoire et 6 % du processeur.
+## Limits
+- Only cameras exposing RTSP/ONVIF are detected automatically; others are added by hand.
+- The PC must not go to sleep if you want 24/7 recording.
+- Each extra Android emulator uses about 3.7 GB of memory and about 6 % CPU.
 
-## Désinstallation
-Fermez le tableau de bord, supprimez la tâche planifiée `Camera-Surveillance-Demarrage` si créée (`Unregister-ScheduledTask`), le raccourci du Bureau et le dossier. Les enregistrements sont dans le dossier indiqué à l'installation (`-Dossier`), à supprimer à la main si vous le souhaitez.
+## Uninstall
+Close the dashboard, remove the `Camera-Surveillance-Demarrage` scheduled task if you created it (`Unregister-ScheduledTask`), the desktop shortcut and the folder. Recordings are in the folder chosen at install time (`-Dossier`); delete them by hand if you wish.
 
-## Licences
-MIT (voir `LICENSE`). Utilise MediaMTX (MIT), hls.js (Apache-2.0, dossier `dashboard\vendor`), FFmpeg, et l'émulateur et les outils Android de Google, téléchargés depuis leurs sources officielles et soumis à leurs propres licences.
+## AI assistance
+Created by Sébastien Dubé — idea, requirements, priorities and every approval and final decision are his. Development was AI-assisted with Anthropic Claude Code, under his direction and review; no AI tool is an author, owner or maintainer, and using it implies no affiliation with or endorsement by Anthropic. Final responsibility and maintenance rest with Sébastien Dubé.
+
+## Licenses
+MIT (see `LICENSE`). Uses MediaMTX (MIT), hls.js (Apache-2.0, `dashboard\vendor`), FFmpeg, and Google's Android emulator and tools, downloaded from their official sources and subject to their own licenses.
