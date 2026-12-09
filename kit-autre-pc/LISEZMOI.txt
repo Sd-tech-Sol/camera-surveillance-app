@@ -1,0 +1,25 @@
+KIT "CAMERA SUR UN AUTRE PC"
+===========================
+A copier sur l'autre PC (celui ou la camera USB est branchee) : ce dossier complet (Partager-Camera.ps1 + mediamtx.exe).
+mediamtx.exe est le serveur video libre MediaMTX (la meme copie que celle du PC de surveillance).
+
+1. Installer FFmpeg sur l'autre PC :   winget install Gyan.FFmpeg.Essentials     (puis fermer et rouvrir PowerShell)
+2. Branchez la camera. Windows : Parametres > Confidentialite et securite > Camera > autoriser "les applications de bureau".
+   Fermez les applications qui utilisent la camera (Teams, OBS, Appareil photo...) : une seule application a la fois.
+3. Dans PowerShell, dans ce dossier :
+      .\Partager-Camera.ps1 -Lister
+      .\Partager-Camera.ps1 -Camera "Nom exact de la camera"  [-Micro "Nom du micro"]
+   Au premier lancement, un MOT DE PASSE est affiche une seule fois : le noter. Utilisateur : camera
+   Le script affiche aussi l'adresse :  rtsp://adresse-de-l-autre-pc:8554/camera
+4. Pare-feu de l'autre PC : le script affiche la commande (a executer en administrateur), ou lancer en administrateur :
+      .\Partager-Camera.ps1 -Camera "..." -OuvrirPareFeu
+   (une seule regle : ce port, reseau local seulement ; le script demande confirmation).
+5. Sur le PC de surveillance :
+      .\scripts\Ajouter-Camera.ps1 -Type rtsp -Nom "Nom" -Url rtsp://adresse-de-l-autre-pc:8554/camera -Utilisateur camera
+   (le mot de passe est demande de facon masquee, puis chiffre ; il n'est jamais ecrit en clair)
+6. Pour que le partage demarre tout seul sur l'autre PC, creer une tache planifiee ou un raccourci dans le dossier Demarrage de Windows :
+      powershell -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "C:\chemin\Partager-Camera.ps1" -Camera "Nom exact"
+
+Securite : le flux circule NON chiffre sur le reseau local, protege par mot de passe. Ne JAMAIS ouvrir ce port sur Internet
+(pas de redirection de port sur le routeur). Seule l'empreinte du mot de passe est gardee sur l'autre PC (partage-empreinte.txt).
+Pour changer le mot de passe : -NouveauMotDePasse (puis, sur le PC de surveillance : .\scripts\Changer-MotDePasse-Camera.ps1 -Id <id de la camera>).

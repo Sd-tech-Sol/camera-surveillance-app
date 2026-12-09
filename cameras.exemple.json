@@ -1,0 +1,18 @@
+{
+  "dossier_enregistrements": "C:\\Users\\VOTRE_NOM\\Videos\\CameraSurveillance\\Enregistrements",
+  "dossier_exports": "C:\\Users\\VOTRE_NOM\\Videos\\CameraSurveillance\\Exports",
+  "dossier_cache": "C:\\Users\\VOTRE_NOM\\Videos\\CameraSurveillance\\Cache",
+  "min_free_gb": 20,
+  "cameras": [
+    {
+      "id": "garage",
+      "nom": "Garage",
+      "type": "rtsp",
+      "actif": true,
+      "retention_hours": 48,
+      "debit_kbps": 1500,
+      "url": "rtsp://192.168.1.50:554/stream1",
+      "utilisateur": "admin"
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+# MediaMTX : sert uniquement le direct en local (127.0.0.1). Tout le reste est desactive.
+logLevel: warn
+api: no
+metrics: no
+pprof: no
+playback: no
+rtmp: no
+moq: no
+srt: no
+webrtc: no
+rtsp: yes
+rtspAddress: 127.0.0.1:18554
+rtspTransports: [tcp]
+hls: yes
+hlsAddress: 127.0.0.1:18888
+hlsAlwaysRemux: yes
+hlsVariant: lowLatency
+hlsSegmentCount: 7
+hlsSegmentDuration: 1s
+hlsPartDuration: 250ms
+hlsAllowOrigins: ['*']
+paths:
+  all_others:

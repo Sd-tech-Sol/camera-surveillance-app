@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Surveillance caméras — Historique et direct</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --bg:#0e1116; --panel:#171b22; --line:#2a313c; --txt:#e6e9ee; --mut:#8a94a3; --acc:#f5a623; --ok:#3fb950; --rec:#4a90e2; --bad:#f85149; }
+  * { box-sizing:border-box; }
+  html,body { height:100%; margin:0; background:var(--bg); color:var(--txt); font:14px/1.4 system-ui,Segoe UI,sans-serif; }
+  body { display:flex; flex-direction:column; }
+  header { display:flex; align-items:center; gap:12px; padding:8px 14px; background:var(--panel); border-bottom:1px solid var(--line); }
+  header h1 { font-size:15px; margin:0; font-weight:600; }
+  #etat { padding:2px 10px; border-radius:99px; font-size:12px; font-weight:700; background:var(--line); }
+  #etat.direct { background:var(--bad); color:#fff; }
+  #etat.rec { background:var(--rec); color:#fff; }
+  #horloge { color:var(--mut); font-variant-numeric:tabular-nums; margin-left:auto; }
+  #scene { position:relative; flex:1; min-height:0; background:#000; overflow:hidden; display:flex; align-items:center; justify-content:center; touch-action:none; cursor:grab; }
+  #scene.drag { cursor:grabbing; }
+  #cadre { width:100%; height:100%; display:flex; align-items:center; justify-content:center; transform-origin:0 0; will-change:transform; }
+  video { max-width:100%; max-height:100%; display:block; background:#000; }
+  #zoomInfo { position:absolute; top:10px; left:10px; background:rgba(0,0,0,.55); padding:2px 8px; border-radius:6px; font-size:12px; display:none; }
+  #msg { position:absolute; inset:auto 0 12px 0; text-align:center; pointer-events:none; }
+  #msg span { background:rgba(0,0,0,.65); padding:4px 12px; border-radius:6px; display:none; }
+  .barre { display:flex; flex-wrap:wrap; align-items:center; gap:6px; padding:8px 14px; background:var(--panel); border-top:1px solid var(--line); }
+  button, select { background:#222833; color:var(--txt); border:1px solid var(--line); border-radius:6px; padding:5px 10px; font:inherit; cursor:pointer; }
+  button:hover, select:hover { border-color:#4b5668; }
+  button.on { background:var(--acc); color:#000; border-color:var(--acc); }
+  button.danger { background:var(--bad); border-color:var(--bad); color:#fff; }
+  .sep { width:1px; align-self:stretch; background:var(--line); margin:0 6px; }
+  .mut { color:var(--mut); }
+  #tlwrap { padding:6px 14px 10px; background:var(--panel); border-top:1px solid var(--line); }
+  #tl { width:100%; height:84px; display:block; cursor:pointer; border-radius:6px; background:#0b0e13; }
+  #tip { position:fixed; pointer-events:none; background:#000c; padding:2px 8px; border-radius:6px; font-size:12px; display:none; z-index:5; }
+  #export { color:var(--mut); font-size:13px; }
+  #export a { color:var(--acc); }
+  #stockModal { position:fixed; inset:0; background:#000a; display:none; align-items:center; justify-content:center; z-index:20; }
+  #stockModal .mbox { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:18px 22px; width:min(640px,94vw); max-height:92vh; overflow:auto; }
+  #stockModal h2 { margin:0 0 12px; font-size:16px; }
+  #stockModal input[type=number] { width:90px; background:#0b0e13; color:var(--txt); border:1px solid var(--line); border-radius:6px; padding:5px 8px; font:inherit; }
+  .presets { display:flex; flex-wrap:wrap; gap:6px; margin:10px 0 14px; }
+  #stBar { display:flex; height:16px; border-radius:8px; overflow:hidden; background:#0b0e13; border:1px solid var(--line); margin:6px 0 4px; }
+  #stBar div { height:100%; }
+  #stLeg { font-size:12px; color:var(--mut); display:flex; flex-wrap:wrap; gap:4px 14px; margin-bottom:10px; }
+  #stLeg i { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:5px; vertical-align:-1px; }
+  #stTab { width:100%; border-collapse:collapse; margin:6px 0 10px; }
+  #stTab td { padding:5px 0; border-bottom:1px solid var(--line); } #stTab td:last-child { text-align:right; font-variant-numeric:tabular-nums; font-weight:600; }
+  #stCamTab { width:100%; border-collapse:collapse; margin:6px 0 10px; font-size:13px; }
+  #stCamTab th { text-align:right; font-weight:500; color:var(--mut); padding:4px 0 4px 8px; border-bottom:1px solid var(--line); } #stCamTab th:first-child { text-align:left; padding-left:0; }
+  #stCamTab td { text-align:right; padding:6px 0 6px 8px; border-bottom:1px solid var(--line); font-variant-numeric:tabular-nums; } #stCamTab td:first-child { text-align:left; padding-left:0; }
+  #stCamTab i { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:6px; }
+  #stCamTab .part { display:block; height:4px; border-radius:2px; margin-top:4px; }
+  #stAlert { min-height:20px; margin:6px 0 10px; font-size:13px; }
+  #stAlert.warn { color:var(--acc); } #stAlert.bad { color:var(--bad); } #stAlert.ok { color:var(--ok); }
+  #cams { display:flex; gap:6px; flex-wrap:wrap; }
+  #cams button { display:flex; align-items:center; gap:6px; }
+  #cams button.sel { background:var(--acc); color:#000; border-color:var(--acc); font-weight:600; }
+  #cams i { width:8px; height:8px; border-radius:50%; background:#666; display:inline-block; }
+  #cams i.rec { background:var(--ok); } #cams i.off { background:var(--bad); }
+  #mosaic { display:none; flex:1; min-height:0; padding:10px; gap:10px; background:#000; overflow:auto; grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr)); align-content:start; }
+  body.mosa #mosaic { display:grid; }
+  body.mosa #scene, body.mosa .ctl, body.mosa #tlwrap { display:none; }
+  .tile { position:relative; background:#0b0e13; border:1px solid var(--line); border-radius:8px; overflow:hidden; cursor:pointer; aspect-ratio:16/9; }
+  .tile:hover { border-color:var(--acc); }
+  .tile video { width:100%; height:100%; object-fit:contain; display:block; }
+  .tile .nm { position:absolute; left:8px; top:6px; background:#000a; padding:1px 9px; border-radius:6px; font-size:12px; }
+  .stcam { display:flex; align-items:center; gap:8px; padding:6px 0; border-bottom:1px solid var(--line); flex-wrap:wrap; }
+  .stcam .grow { flex:1; }
+  #addModal { position:fixed; inset:0; background:#000a; display:none; align-items:center; justify-content:center; z-index:21; }
+  #addModal .mbox { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:16px 20px; width:min(980px,96vw); height:min(760px,92vh); display:flex; flex-direction:column; }
+  #addModal h2 { margin:0 0 10px; font-size:16px; }
+  #addWrap { flex:1; min-height:0; display:grid; grid-template-columns:230px 1fr; gap:16px; }
+  #addTypes { display:flex; flex-direction:column; gap:6px; overflow:auto; }
+  #addTypes button { text-align:left; white-space:normal; }
+  #addTypes button.sel { background:var(--acc); color:#000; border-color:var(--acc); font-weight:600; }
+  #addBody { overflow:auto; padding-right:6px; }
+  #addBody h3 { margin:0 0 4px; font-size:15px; }
+  #addBody ol { padding-left:20px; margin:6px 0 12px; } #addBody li { margin:5px 0; }
+  #addBody code, #addBody pre { background:#0b0e13; border:1px solid var(--line); border-radius:6px; font:12px/1.5 Consolas,monospace; }
+  #addBody code { padding:1px 5px; } #addBody pre { padding:8px 10px; margin:4px 0; white-space:pre-wrap; word-break:break-all; }
+  #addBody input[type=text] { background:#0b0e13; color:var(--txt); border:1px solid var(--line); border-radius:6px; padding:5px 8px; font:inherit; width:260px; }
+  .assist { border:1px solid var(--line); border-radius:8px; padding:10px; margin:10px 0; background:#12161d; }
+  .assist .it { display:flex; align-items:center; gap:8px; padding:4px 0; flex-wrap:wrap; }
+  .note { font-size:12px; border-left:3px solid var(--line); padding-left:10px; }
+  .cmd { margin:8px 0; } .cmd .t { display:flex; align-items:center; gap:8px; }
+  #addMsg { min-height:20px; font-size:13px; margin-top:6px; } #addMsg.ok { color:var(--ok); } #addMsg.bad { color:var(--bad); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Caméras</h1><nav id="cams"></nav><button id="bAdd" title="Ajouter une caméra (USB, réseau, OSAIO) avec l'aide-mémoire">➕ Caméra</button><button id="bMosa" style="display:none" title="Voir toutes les caméras en direct (M)">▦ Mosaïque</button>
+  <span id="etat">…</span>
+  <span id="horloge"></span>
+</header>
+
+<div id="scene"><div id="cadre"><video id="v" playsinline muted crossorigin="anonymous"></video></div>
+  <div id="zoomInfo"></div><div id="msg"><span></span></div></div>
+<div id="mosaic"></div>
+
+<div class="barre ctl">
+  <button id="bDirect" title="Revenir au direct">● Direct</button>
+  <span class="sep"></span>
+  <button id="bM30" title="Reculer de 30 s (J)">−30 s</button>
+  <button id="bM5" title="Reculer de 5 s (←)">−5 s</button>
+  <button id="bPlay" title="Lecture / pause (espace)">⏯</button>
+  <button id="bP5" title="Avancer de 5 s (→)">+5 s</button>
+  <button id="bP30" title="Avancer de 30 s (L)">+30 s</button>
+  <select id="vitesse" title="Vitesse"><option>0.5</option><option selected>1</option><option>2</option><option>4</option><option>8</option></select>
+  <span class="sep"></span>
+  <button id="bZm" title="Zoom arrière (−)">Zoom −</button>
+  <button id="bZp" title="Zoom avant (+) — molette de la souris aussi">Zoom +</button>
+  <button id="bZ0" title="Réinitialiser le zoom (double-clic)">1×</button>
+  <span class="sep"></span>
+  <button id="bMp" title="Mouvement précédent (P)">⏮ Mouvement</button>
+  <button id="bMn" title="Mouvement suivant (N)">Mouvement ⏭</button>
+  <select id="sens" title="Sensibilité des repères de mouvement"><option value="0.5">Sensibilité : haute</option><option value="1" selected>Sensibilité : normale</option><option value="3">Sensibilité : basse</option><option value="8">Sensibilité : très basse</option></select>
+  <span class="sep"></span>
+  <button id="bIn" title="Marquer le début du clip (I)">Début [</button>
+  <button id="bOut" title="Marquer la fin du clip (O)">Fin ]</button>
+  <button id="bClip" title="Découper et enregistrer le clip">✂ Enregistrer le clip</button>
+  <button id="bSnap" title="Enregistrer l'image affichée (S)">📷 Capture</button>
+  <button id="bFolder" title="Ouvrir le dossier des clips">📁 Clips</button>
+  <button id="bStock" title="Durée de conservation et espace disque">⚙ Stockage</button>
+  <span class="sep"></span>
+  <button id="bFs" title="Plein écran (F)">⛶</button>
+  <span id="export"></span>
+</div>
+
+<div id="tlwrap">
+  <div class="barre" style="padding:0 0 6px;border:0;background:none">
+    <span class="mut">Fenêtre :</span>
+    <select id="fen"><option value="1">1 h</option><option value="3">3 h</option><option value="6" selected>6 h</option><option value="12">12 h</option><option value="24">24 h</option><option value="48">48 h</option></select>
+    <button id="bFenL" title="Plus tôt">◀</button><button id="bFenR" title="Plus tard">▶</button><button id="bFenNow">Maintenant</button>
+    <span class="mut" id="infoStock"></span>
+  </div>
+  <canvas id="tl"></canvas>
+</div>
+<div id="stockModal"><div class="mbox">
+  <h2>Stockage des enregistrements</h2>
+  <div id="stCams"></div>
+  <div class="presets"><span class="mut">Même durée pour toutes :</span><span id="stPresets" style="display:contents"></span></div>
+  <div id="stBar"></div>
+  <div id="stLeg"></div>
+  <table id="stTab"></table>
+  <b>Détail par caméra</b>
+  <table id="stCamTab"></table>
+  <div id="stAlert"></div>
+  <div class="barre" style="padding:0;border:0;background:none"><button id="stSave" class="on">Appliquer</button><button id="stClose">Fermer</button></div>
+</div></div><div id="addModal"><div class="mbox">
+  <h2>Ajouter une caméra</h2>
+  <div id="addWrap"><div id="addTypes"></div><div id="addBody"></div></div>
+  <div id="addMsg"></div>
+  <div class="barre" style="padding:6px 0 0;border:0;background:none"><button id="addClose">Fermer</button></div>
+</div></div>
+<div id="tip"></div>
+
+<script src="/vendor/hls.min.js"></script>
+<script>
+let CAMS = [], CAM = null, LIVE_URL = '';
+const esc = s => String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+const $ = id => document.getElementById(id);
+const v = $('v'), tl = $('tl'), ctx = tl.getContext('2d');
+let segs = [], mode = 'live', cur = null /* segment courant */, pendingSeek = null;
+let marks = { in: null, out: null };
+let motion = { events: [], analysed: 0, total: 0 };
+let win = { endMs: Date.now(), hours: 6, follow: true };
+let hls = null, scrubbing = false, scrubT = null;
+
+const pad = n => String(n).padStart(2, '0');
+const fmtH = ms => { const d = new Date(ms); return pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()); };
+const fmtD = ms => { const d = new Date(ms); return d.toLocaleDateString('fr-CA') + ' ' + fmtH(ms); };
+function say(t, ms = 2500) { const s = $('msg').firstElementChild; s.textContent = t; s.style.display = 'inline-block'; clearTimeout(say.t); say.t = setTimeout(() => s.style.display = 'none', ms); }
+
+/* ---------- Données ---------- */
+async function refresh() {
+  try {
+    if (!CAM) return;
+    const r = await (await fetch('/api/segments?cam=' + encodeURIComponent(CAM), { cache: 'no-store' })).json();
+    if (r.cam !== CAM) return;
+    segs = r.segments;
+    const tot = segs.reduce((a, s) => a + s.size, 0);
+    loadMotion();
+    $('infoStock').textContent = segs.length ? `· ${segs.length} fichiers, ${(tot / 1e9).toFixed(1)} Go, depuis ${fmtD(segs[0].start)}` : '· aucun enregistrement';
+  } catch (e) { say('Serveur indisponible'); }
+}
+
+/* ---------- Mouvement ---------- */
+async function loadMotion() {
+  const c0 = CAM;
+  try { const m = await (await fetch('/api/motion?cam=' + encodeURIComponent(CAM) + '&th=' + $('sens').value, { cache: 'no-store' })).json(); if (c0 === CAM) motion = m; } catch (e) {}
+  if (motion.analysed < motion.total) $('infoStock').textContent += ` · analyse du mouvement ${motion.analysed}/${motion.total}`;
+}
+function jumpMotion(dir) {
+  const pos = position();
+  const ev = dir > 0 ? motion.events.find(e => e[0] > pos + 4000) : [...motion.events].reverse().find(e => e[0] < pos - 6000);
+  if (!ev) { say(dir > 0 ? 'Aucun mouvement plus récent' : 'Aucun mouvement plus ancien'); return; }
+  if (dir > 0 && ev[0] > Date.now() - 6000) { goLive(); return; }
+  win.endMs = Math.max(win.endMs, ev[0] + span() * 0.1);
+  playAt(ev[0] - 3000);
+}
+$('bMp').onclick = () => jumpMotion(-1); $('bMn').onclick = () => jumpMotion(1);
+$('sens').value = localStorage.getItem('sens2') || '1';
+$('sens').onchange = () => { localStorage.setItem('sens2', $('sens').value); loadMotion(); };
+
+/* ---------- Lecture ---------- */
+function stopHls() { if (hls) { hls.destroy(); hls = null; } }
+function goLive() {
+  mode = 'live'; cur = null; pendingSeek = null; win.follow = true;
+  v.removeAttribute('src'); stopHls();
+  if (window.Hls && Hls.isSupported()) {
+    hls = new Hls({ lowLatencyMode: true, liveSyncDuration: 2, liveMaxLatencyDuration: 8, maxLiveSyncPlaybackRate: 1.2 });
+    hls.on(Hls.Events.ERROR, (e, d) => { if (d.fatal) { say('Direct interrompu, nouvelle tentative…'); setTimeout(() => { if (mode === 'live') goLive(); }, 3000); } });
+    hls.loadSource(LIVE_URL); hls.attachMedia(v);
+  } else v.src = LIVE_URL;
+  v.playbackRate = 1; v.play().catch(() => {});
+  updateEtat();
+}
+function findSeg(t) { return segs.find(s => t >= s.start && t < s.end); }
+function nextSeg(t) { return segs.find(s => s.start > t); }
+function playAt(t) {
+  const s = findSeg(t) || nextSeg(t);
+  if (!s) { say('Aucun enregistrement à cet instant'); return; }
+  if (s.live && t > s.end - 4000) t = s.end - 4000;     // pas trop près du bout en cours
+  stopHls(); mode = 'rec'; win.follow = false;
+  const off = Math.max(0, (Math.max(t, s.start) - s.start) / 1000);
+  if (cur && cur.name === s.name && !s.live) { v.currentTime = off; v.play().catch(() => {}); }
+  else {
+    cur = s; pendingSeek = off; say('Chargement du segment…', 8000);
+    v.src = '/video/' + CAM + '/' + s.name + (s.live ? '?t=' + Math.floor(Date.now() / 20000) : '');
+    v.load();
+  }
+  v.playbackRate = parseFloat($('vitesse').value);
+  updateEtat();
+}
+v.addEventListener('loadedmetadata', () => { msg.firstElementChild.style.display = 'none'; if (mode === 'rec' && pendingSeek != null) { v.currentTime = Math.min(pendingSeek, Math.max(0, v.duration - 0.2)); pendingSeek = null; v.playbackRate = parseFloat($('vitesse').value); v.play().catch(() => {}); } });
+v.addEventListener('ended', async () => {
+  if (mode !== 'rec' || !cur) return;
+  await refresh();
+  const n = nextSeg(cur.start);
+  if (n) playAt(n.start); else goLive();
+});
+v.addEventListener('error', () => { if (mode === 'rec') say('Lecture impossible pour ce segment'); });
+function position() { return mode === 'live' ? Date.now() : (cur ? cur.start + v.currentTime * 1000 : Date.now()); }
+function seekRel(sec) {
+  if (mode === 'live') { if (sec < 0) playAt(Date.now() + sec * 1000); return; }
+  playAt(position() + sec * 1000);
+}
+function updateEtat() {
+  const e = $('etat');
+  if (mode === 'live') { e.textContent = '● EN DIRECT'; e.className = 'direct'; }
+  else { e.textContent = 'ENREGISTREMENT'; e.className = 'rec'; }
+}
+
+/* ---------- Zoom / déplacement ---------- */
+const Z = { s: 1, x: 0, y: 0 };
+const scene = $('scene'), cadre = $('cadre');
+function applyZ() {
+  const r = scene.getBoundingClientRect();
+  Z.s = Math.min(16, Math.max(1, Z.s));
+  const minX = r.width - r.width * Z.s, minY = r.height - r.height * Z.s;
+  Z.x = Math.min(0, Math.max(minX, Z.x)); Z.y = Math.min(0, Math.max(minY, Z.y));
+  cadre.style.transform = `translate(${Z.x}px,${Z.y}px) scale(${Z.s})`;
+  const zi = $('zoomInfo'); zi.style.display = Z.s > 1 ? 'block' : 'none'; zi.textContent = Z.s.toFixed(1) + '×';
+}
+function zoomAt(f, cx, cy) {
+  const r = scene.getBoundingClientRect(); cx = cx ?? r.width / 2; cy = cy ?? r.height / 2;
+  const ns = Math.min(16, Math.max(1, Z.s * f)), k = ns / Z.s;
+  Z.x = cx - (cx - Z.x) * k; Z.y = cy - (cy - Z.y) * k; Z.s = ns; applyZ();
+}
+scene.addEventListener('wheel', e => { e.preventDefault(); const r = scene.getBoundingClientRect(); zoomAt(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX - r.left, e.clientY - r.top); }, { passive: false });
+let drag = null;
+scene.addEventListener('pointerdown', e => { if (Z.s <= 1) return; drag = { x: e.clientX, y: e.clientY, zx: Z.x, zy: Z.y }; scene.setPointerCapture(e.pointerId); scene.classList.add('drag'); });
+scene.addEventListener('pointermove', e => { if (!drag) return; Z.x = drag.zx + e.clientX - drag.x; Z.y = drag.zy + e.clientY - drag.y; applyZ(); });
+scene.addEventListener('pointerup', () => { drag = null; scene.classList.remove('drag'); });
+scene.addEventListener('dblclick', () => { Z.s = 1; Z.x = Z.y = 0; applyZ(); });
+window.addEventListener('resize', () => { applyZ(); drawTL(); });
+
+/* ---------- Ligne de temps ---------- */
+function sizeCanvas() { const r = tl.getBoundingClientRect(), d = devicePixelRatio || 1; tl.width = Math.round(r.width * d); tl.height = Math.round(r.height * d); }
+function span() { return win.hours * 3600e3; }
+function t0() { return win.endMs - span(); }
+const xOf = t => (t - t0()) / span() * tl.width;
+function tOf(px) { const r = tl.getBoundingClientRect(); return t0() + (px - r.left) / r.width * span(); }
+function drawTL() {
+  if (tl.width === 0) sizeCanvas();
+  const W = tl.width, H = tl.height, d = devicePixelRatio || 1;
+  ctx.clearRect(0, 0, W, H); ctx.fillStyle = '#0b0e13'; ctx.fillRect(0, 0, W, H);
+  // graduations
+  const sp = span(); const stepH = sp <= 3600e3 * 1.1 ? 300e3 : sp <= 3 * 3600e3 ? 900e3 : sp <= 6 * 3600e3 ? 1800e3 : sp <= 12 * 3600e3 ? 3600e3 : sp <= 24 * 3600e3 ? 2 * 3600e3 : 4 * 3600e3;
+  ctx.font = `${11 * d}px system-ui`; ctx.textBaseline = 'top';
+  const first = Math.ceil(t0() / stepH) * stepH;
+  for (let t = first; t <= win.endMs; t += stepH) {
+    const x = xOf(t); ctx.strokeStyle = '#222a35'; ctx.beginPath(); ctx.moveTo(x, 18 * d); ctx.lineTo(x, H); ctx.stroke();
+    const D = new Date(t); const midnight = D.getHours() === 0 && D.getMinutes() === 0;
+    ctx.fillStyle = midnight ? '#f5a623' : '#8a94a3';
+    ctx.fillText(midnight ? D.toLocaleDateString('fr-CA') : pad(D.getHours()) + ':' + pad(D.getMinutes()), x + 3 * d, 3 * d);
+  }
+  // segments enregistrés
+  for (const s of segs) {
+    const a = Math.max(0, xOf(s.start)), b = Math.min(W, xOf(s.end)); if (b < 0 || a > W) continue;
+    ctx.fillStyle = s.live ? '#3fb950' : '#2f6fb5'; ctx.fillRect(a, 40 * d, Math.max(1, b - a), H - 48 * d);
+  }
+  // repères de mouvement (une colonne par pixel : la plus forte intensité)
+  const cols = new Map(); const ta = t0();
+  for (const e of motion.events) {
+    if (e[1] < ta || e[0] > win.endMs) continue;
+    const a = Math.max(0, Math.floor(xOf(e[0]))), b = Math.min(W, Math.max(a, Math.floor(xOf(e[1]))));
+    for (let x = a; x <= b; x++) if ((cols.get(x) || 0) < e[2]) cols.set(x, e[2]);
+  }
+  for (const [x, p] of cols) { const k = Math.min(1, p / 12); ctx.fillStyle = `rgba(255,210,74,${0.55 + 0.45 * k})`; const hh = (5 + 9 * k) * d; ctx.fillRect(x, 37 * d - hh, Math.max(1, d), hh); }
+  // marques de clip
+  if (marks.in != null || marks.out != null) {
+    const a = marks.in != null ? xOf(marks.in) : xOf(marks.out), b = marks.out != null ? xOf(marks.out) : xOf(marks.in);
+    ctx.fillStyle = '#f5a62366'; ctx.fillRect(Math.min(a, b), 20 * d, Math.max(2, Math.abs(b - a)), H - 24 * d);
+    ctx.fillStyle = '#f5a623'; if (marks.in != null) ctx.fillRect(xOf(marks.in) - d, 20 * d, 2 * d, H - 20 * d); if (marks.out != null) ctx.fillRect(xOf(marks.out) - d, 20 * d, 2 * d, H - 20 * d);
+  }
+  // tête de lecture
+  const p = scrubbing && scrubT != null ? scrubT : position(); const x = xOf(p);
+  if (x >= 0 && x <= W) { ctx.fillStyle = '#f85149'; ctx.fillRect(x - d, 0, 2 * d, H); ctx.beginPath(); ctx.moveTo(x - 5 * d, 0); ctx.lineTo(x + 5 * d, 0); ctx.lineTo(x, 8 * d); ctx.fill(); }
+}
+tl.addEventListener('pointerdown', e => { scrubbing = true; scrubT = tOf(e.clientX); tl.setPointerCapture(e.pointerId); drawTL(); });
+tl.addEventListener('pointermove', e => {
+  const t = tOf(e.clientX); const tip = $('tip'); tip.style.display = 'block'; tip.style.left = (e.clientX + 12) + 'px'; tip.style.top = (e.clientY - 30) + 'px'; const tol = span() / tl.getBoundingClientRect().width * 3; const mv = motion.events.find(e => t >= e[0] - tol && t <= e[1] + tol); tip.textContent = fmtD(t) + (findSeg(t) ? '' : ' (aucun enregistrement)') + (mv ? ' · mouvement' : '');
+  if (scrubbing) { scrubT = t; drawTL(); }
+});
+tl.addEventListener('pointerleave', () => $('tip').style.display = 'none');
+tl.addEventListener('pointerup', e => { if (!scrubbing) return; scrubbing = false; const t = tOf(e.clientX); scrubT = null; if (t > Date.now() - 5000) goLive(); else playAt(t); });
+tl.addEventListener('wheel', e => { e.preventDefault(); const sel = $('fen'), opts = [...sel.options].map(o => +o.value); let i = opts.indexOf(win.hours); i = Math.min(opts.length - 1, Math.max(0, i + (e.deltaY < 0 ? -1 : 1))); sel.value = opts[i]; win.hours = opts[i]; drawTL(); }, { passive: false });
+$('fen').onchange = () => { win.hours = +$('fen').value; drawTL(); };
+$('bFenL').onclick = () => { win.endMs -= span() / 2; win.follow = false; drawTL(); };
+$('bFenR').onclick = () => { win.endMs = Math.min(Date.now(), win.endMs + span() / 2); drawTL(); };
+$('bFenNow').onclick = () => { win.endMs = Date.now(); win.follow = true; drawTL(); };
+
+/* ---------- Boutons ---------- */
+$('bDirect').onclick = () => { win.endMs = Date.now(); goLive(); };
+$('bPlay').onclick = () => v.paused ? v.play() : v.pause();
+$('bM5').onclick = () => seekRel(-5); $('bP5').onclick = () => seekRel(5);
+$('bM30').onclick = () => seekRel(-30); $('bP30').onclick = () => seekRel(30);
+$('vitesse').onchange = () => { if (mode === 'rec') v.playbackRate = parseFloat($('vitesse').value); };
+$('bZp').onclick = () => zoomAt(1.5); $('bZm').onclick = () => zoomAt(1 / 1.5); $('bZ0').onclick = () => { Z.s = 1; Z.x = Z.y = 0; applyZ(); };
+$('bIn').onclick = () => { marks.in = position(); if (marks.out != null && marks.out <= marks.in) marks.out = null; info(); drawTL(); };
+$('bOut').onclick = () => { marks.out = position(); if (marks.in == null || marks.in >= marks.out) marks.in = Math.max(marks.out - 30000, segs.length ? segs[0].start : marks.out - 30000); info(); drawTL(); };
+function info() { $('export').innerHTML = marks.in != null || marks.out != null ? `Clip : ${marks.in != null ? fmtH(marks.in) : '?'} → ${marks.out != null ? fmtH(marks.out) : '?'}` : ''; }
+$('bClip').onclick = async () => {
+  if (marks.in == null || marks.out == null) { say('Marquez d\'abord le début [ et la fin ]'); return; }
+  $('export').textContent = 'Découpe en cours…';
+  try {
+    const r = await fetch('/api/export', { method: 'POST', headers: { 'X-Camera': '1', 'Content-Type': 'application/json' }, body: JSON.stringify({ cam: CAM, start: Math.round(marks.in), end: Math.round(marks.out) }) });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.erreur || 'Erreur');
+    $('export').innerHTML = `Clip enregistré : <a href="${j.url}">${j.name}</a> (${(j.size / 1e6).toFixed(1)} Mo) — bouton « Clips » pour ouvrir le dossier`;
+  } catch (e) { $('export').textContent = 'Échec : ' + e.message; }
+};
+$('bFolder').onclick = () => fetch('/api/open-exports', { method: 'POST', headers: { 'X-Camera': '1', 'Content-Type': 'application/json' }, body: JSON.stringify({ cam: CAM }) });
+$('bSnap').onclick = () => {
+  if (!v.videoWidth) return;
+  const c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight;
+  c.getContext('2d').drawImage(v, 0, 0);
+  try {
+    c.toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'capture_' + new Date(position()).toISOString().replace(/[:T]/g, '-').slice(0, 19) + '.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }, 'image/png');
+  } catch (e) { say('Capture impossible'); }
+};
+$('bFs').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT') return;
+  const k = e.key.toLowerCase();
+  if (k === ' ') { e.preventDefault(); $('bPlay').click(); }
+  else if (k === 'arrowleft') seekRel(-5); else if (k === 'arrowright') seekRel(5);
+  else if (k === 'j') seekRel(-30); else if (k === 'l') seekRel(30);
+  else if (k === '+' || k === '=') zoomAt(1.5); else if (k === '-') zoomAt(1 / 1.5);
+  else if (k === 'i') $('bIn').click(); else if (k === 'o') $('bOut').click();
+  else if (k === 'p') jumpMotion(-1); else if (k === 'n') jumpMotion(1);
+  else if (k === 'm') $('bMosa').click(); else if (/^[1-9]$/.test(k) && CAMS[+k - 1]) { hideMosaic(true); selectCam(CAMS[+k - 1].id); }
+  else if (k === 's') $('bSnap').click(); else if (k === 'f') $('bFs').click(); else if (k === 'd') $('bDirect').click();
+});
+
+/* ---------- Caméras ---------- */
+function buildTabs() {
+  $('cams').innerHTML = CAMS.map((c, i) => `<button data-id="${esc(c.id)}" class="${c.id === CAM && !document.body.classList.contains('mosa') ? 'sel' : ''}" title="Touche ${i + 1}"><i class="${c.recording ? 'rec' : 'off'}" title="${c.recording ? 'Enregistre' : 'N\'enregistre pas en ce moment'}"></i>${esc(c.nom)}</button>`).join('');
+  $('cams').querySelectorAll('button').forEach(b => b.onclick = () => { hideMosaic(true); selectCam(b.dataset.id); });
+  $('bMosa').style.display = CAMS.length > 1 ? '' : 'none';
+}
+async function selectCam(id) {
+  const c = CAMS.find(x => x.id === id); if (!c) return;
+  const changed = id !== CAM; CAM = id; LIVE_URL = c.live; localStorage.setItem('cam', id);
+  document.title = 'Surveillance caméras — ' + c.nom;
+  if (changed) { segs = []; motion = { events: [], analysed: 0, total: 0 }; marks = { in: null, out: null }; info(); cur = null; Z.s = 1; Z.x = Z.y = 0; applyZ(); win.endMs = Date.now(); win.follow = true; }
+  buildTabs();
+  await refresh(); sizeCanvas(); drawTL(); goLive();
+}
+async function loadCams() {
+  try {
+    const r = await (await fetch('/api/cameras', { cache: 'no-store' })).json();
+    CAMS = r.cameras.filter(c => c.actif);
+  } catch (e) { return; }
+  if (!CAMS.length) { $('etat').textContent = 'Aucune caméra'; return; }
+  if (!CAM || !CAMS.find(c => c.id === CAM)) { const want = localStorage.getItem('cam'); await selectCam(CAMS.find(c => c.id === want) ? want : CAMS[0].id); }
+  else { LIVE_URL = CAMS.find(c => c.id === CAM).live; buildTabs(); }
+}
+/* Mosaïque : toutes les caméras en direct côte à côte ; un clic ouvre la caméra */
+let mHls = [];
+function hideMosaic(silent) {
+  if (!document.body.classList.contains('mosa')) return;
+  mHls.forEach(h => h.destroy()); mHls = []; $('mosaic').innerHTML = '';
+  document.body.classList.remove('mosa'); buildTabs();
+  if (!silent) { sizeCanvas(); drawTL(); goLive(); }
+}
+function showMosaic() {
+  if (CAMS.length < 2) return;
+  stopHls(); v.pause(); v.removeAttribute('src');
+  document.body.classList.add('mosa'); buildTabs();
+  $('mosaic').innerHTML = CAMS.map(c => `<div class="tile" data-id="${esc(c.id)}" title="Ouvrir"><video muted autoplay playsinline></video><span class="nm">${esc(c.nom)}</span></div>`).join('');
+  $('mosaic').querySelectorAll('.tile').forEach(t => {
+    const c = CAMS.find(x => x.id === t.dataset.id), vid = t.querySelector('video');
+    if (window.Hls && Hls.isSupported()) { const h = new Hls({ lowLatencyMode: true, liveSyncDuration: 2, liveMaxLatencyDuration: 8 }); h.loadSource(c.live); h.attachMedia(vid); mHls.push(h); } else vid.src = c.live;
+    vid.play().catch(() => {});
+    t.onclick = () => { hideMosaic(true); selectCam(c.id); };
+  });
+}
+$('bMosa').onclick = () => document.body.classList.contains('mosa') ? hideMosaic() : showMosaic();
+
+/* ---------- Stockage ---------- */
+let ST = null;
+const fmtGo = b => { const g = b / 1e9; return (g >= 100 ? Math.round(g) : g.toFixed(1)) + ' Go'; };
+const fmtDur = h => h < 48 ? (Math.round(h * 10) / 10) + ' h' : (Math.round(h / 24 * 10) / 10) + ' jours';
+async function openStock() {
+  ST = await (await fetch('/api/stockage', { cache: 'no-store' })).json();
+  $('stCams').innerHTML = ST.cameras.map(c => `<div class="stcam"><b>${esc(c.nom)}</b><span class="mut">${c.type === 'rtsp' ? 'RTSP' : 'Android / OSAIO'}</span><span class="grow"></span><input type="number" min="1" max="${ST.max_retention_hours}" step="1" data-cam="${esc(c.id)}" value="${c.retention_hours}"> h <span class="mut" data-j="${esc(c.id)}"></span></div>`).join('');
+  $('stCams').querySelectorAll('input').forEach(i => i.oninput = renderStock);
+  const P = [[12, '12 h'], [24, '24 h'], [48, '48 h'], [72, '3 jours'], [168, '7 jours'], [336, '14 jours'], [720, '30 jours']];
+  $('stPresets').innerHTML = ''; for (const [h, l] of P) { const b = document.createElement('button'); b.textContent = l; b.onclick = () => { $('stCams').querySelectorAll('input').forEach(i => i.value = h); renderStock(); }; $('stPresets').appendChild(b); }
+  $('stockModal').style.display = 'flex'; renderStock();
+}
+function stVals() { const o = {}; $('stCams').querySelectorAll('input').forEach(i => o[i.dataset.cam] = Math.max(1, Math.min(ST.max_retention_hours, parseInt(i.value) || 1))); return o; }
+function delBytes(vals) { let t = 0; for (const c of ST.cameras) { const lim = Date.now() - vals[c.id] * 3.6e6; t += c.old.filter(s => s.end < lim).reduce((a, s) => a + s.size, 0); } return t; }
+function renderStock() {
+  const vals = stVals(); let target = 0, rateSum = 0, allMeasured = true, files = 0;
+  for (const c of ST.cameras) {
+    const h = vals[c.id]; target += c.rate_bytes_per_hour * h; rateSum += c.rate_bytes_per_hour; files += c.files; if (!c.rate_measured) allMeasured = false;
+    const el = document.querySelector(`#stCams [data-j="${c.id}"]`); if (el) el.textContent = `(${fmtDur(h)}) · ${fmtGo(c.rate_bytes_per_hour * h)}${c.rate_measured ? '' : ' estimé'}`;
+  }
+  const used = ST.used_bytes, base = used + ST.disk_free, reserve = ST.min_free_gb * 1e9, budget = Math.max(0, base - reserve);
+  const extra = Math.max(0, Math.min(target, base) - used), reste = Math.max(0, base - used - extra - reserve);
+  const pc = x => (x / base * 100).toFixed(2) + '%';
+  const COUL = ['#2f6fb5', '#2fb5a0', '#a06fd8', '#d86f8f', '#6fb52f', '#d8b02f', '#6f8fd8', '#b5702f'];
+  const cc = i => COUL[i % COUL.length];
+  const part = x => (x / base * 100).toFixed(2) + '%';
+  $('stBar').innerHTML = ST.cameras.map((c, i) => `<div title="${esc(c.nom)} : ${fmtGo(c.used_bytes)}" style="width:${part(c.used_bytes)};background:${cc(i)}"></div>`).join('') +
+    `<div style="width:${part(extra)};background:#f5a623"></div><div style="width:${part(reste)};background:#2a313c"></div><div style="width:${part(Math.min(reserve, base))};background:#7a2a2a"></div>`;
+  $('stLeg').innerHTML = ST.cameras.map((c, i) => `<span><i style="background:${cc(i)}"></i>${esc(c.nom)}</span>`).join('') +
+    '<span><i style="background:#f5a623"></i>À remplir pour atteindre les durées</span><span><i style="background:#2a313c"></i>Libre</span><span><i style="background:#7a2a2a"></i>Réserve protégée</span>';
+  // détail par caméra : espace pris maintenant, débit mesuré, historique, espace prévu à la durée choisie
+  $('stCamTab').innerHTML = '<tr><th>Caméra</th><th>Prend maintenant</th><th>Débit</th><th>Historique</th><th>Prévu à la durée choisie</th></tr>' +
+    ST.cameras.map((c, i) => { const hh = vals[c.id], pr = c.rate_bytes_per_hour; return `<tr><td><i style="background:${cc(i)}"></i><b>${esc(c.nom)}</b><span class="part" style="width:${used ? Math.max(2, c.used_bytes / used * 100).toFixed(1) : 0}%;background:${cc(i)}"></span></td><td>${fmtGo(c.used_bytes)}<br><span class="mut">${used ? Math.round(c.used_bytes / used * 100) : 0} % du total</span></td><td>${(pr / 1e9).toFixed(2)} Go/h<br><span class="mut">${(pr * 24 / 1e9).toFixed(1)} Go/jour${c.rate_measured ? '' : ' (estimé)'}</span></td><td>${fmtDur(c.covers_hours)}<br><span class="mut">${c.files} fichiers</span></td><td>${fmtGo(pr * hh)}<br><span class="mut">pour ${fmtDur(hh)}</span></td></tr>`; }).join('') +
+    `<tr><td><b>Total</b></td><td><b>${fmtGo(used)}</b></td><td><b>${(rateSum / 1e9).toFixed(2)} Go/h</b></td><td></td><td><b>${fmtGo(target)}</b></td></tr>`;  const maxH = rateSum ? budget / (rateSum) : 0;
+  const rows = [
+    ['Débit total ' + (allMeasured ? 'mesuré' : '(en partie estimé)'), `${(rateSum / 1e9).toFixed(2)} Go/h · ${(rateSum * 24 / 1e9).toFixed(1)} Go/jour`],
+    ['Espace estimé (toutes les caméras)', fmtGo(target)],
+    ['Utilisé actuellement', `${fmtGo(used)} (${files} fichiers)`],
+    ['Libre sur ' + ST.disk_path, `${fmtGo(ST.disk_free)} sur ${fmtGo(ST.disk_total)}`],
+    ['Réserve minimale de disque', fmtGo(reserve)],
+    ['Maximum possible (même durée pour toutes)', `${fmtDur(maxH)} (${fmtGo(budget)})`],
+  ];
+  $('stTab').innerHTML = rows.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('');
+  const al = $('stAlert'); al.className = ''; const del = delBytes(vals);
+  if (target > budget) { al.className = 'bad'; al.textContent = `⚠ Dépasse l'espace disponible : les plus vieux fichiers seront supprimés avant la durée choisie, car la réserve de ${fmtGo(reserve)} est protégée.`; }
+  else if (del > 0) { al.className = 'warn'; al.textContent = `Ces durées supprimeront environ ${fmtGo(del)} d'enregistrements plus anciens (irréversible).`; }
+  else { al.className = 'ok'; al.textContent = `✓ Ces durées tiennent dans l'espace disponible (${Math.round(target / Math.max(1, budget) * 100)} % du budget).`; }
+}
+$('bStock').onclick = openStock;
+$('stClose').onclick = () => $('stockModal').style.display = 'none';
+$('stockModal').addEventListener('click', e => { if (e.target.id === 'stockModal') $('stockModal').style.display = 'none'; });
+$('stSave').onclick = async () => {
+  const vals = stVals(), changed = {};
+  for (const c of ST.cameras) if (vals[c.id] !== c.retention_hours) changed[c.id] = vals[c.id];
+  if (!Object.keys(changed).length) { const al = $('stAlert'); al.className = 'warn'; al.textContent = 'Rien à modifier.'; return; }
+  const chVals = {}; for (const c of ST.cameras) chVals[c.id] = changed[c.id] ?? 1e9;
+  const del = delBytes(chVals);
+  if (del > 0 && !confirm(`Ces durées supprimeront environ ${fmtGo(del)} d'enregistrements plus anciens. Continuer ?`)) return;
+  try {
+    const r = await fetch('/api/settings', { method: 'POST', headers: { 'X-Camera': '1', 'Content-Type': 'application/json' }, body: JSON.stringify({ retention: changed }) });
+    const j = await r.json(); if (!r.ok) throw new Error(j.erreur || 'Erreur');
+    ST = j; renderStock(); const al = $('stAlert'); al.className = 'ok'; al.textContent = '✓ Enregistré. Les fichiers plus anciens sont supprimés dans la minute.';
+    refresh();
+  } catch (e) { const al = $('stAlert'); al.className = 'bad'; al.textContent = 'Échec : ' + e.message; }
+};
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { $('stockModal').style.display = 'none'; $('addModal').style.display = 'none'; hideMosaic(); } });
+/* ---------- Ajouter une caméra (aide-mémoire par type) ---------- */
+let AIDE = null, addType = null, addNom = '', ipSel = '';
+const addMsg = (t, k) => { const m = $('addMsg'); m.className = k || ''; m.textContent = t || ''; };
+async function openAdd() {
+  if (!AIDE) { try { AIDE = (await (await fetch('/api/aide', { cache: 'no-store' })).json()).types; } catch (e) { say('Aide-mémoire indisponible'); return; } }
+  $('addModal').style.display = 'flex'; addMsg('');
+  $('addTypes').innerHTML = AIDE.map(t => `<button data-id="${esc(t.id)}">${esc(t.titre)}</button>`).join('');
+  $('addTypes').querySelectorAll('button').forEach(b => b.onclick = () => showType(b.dataset.id));
+  showType(addType || AIDE[0].id);
+}
+function renderCmds() {
+  const t = AIDE.find(x => x.id === addType), box = $('cmds'); if (!box) return;
+  const nom = (addNom || 'Nom de la caméra').replace(/["`$]/g, ''), ip = ipSel || 'adresse-ip';
+  box.innerHTML = (t.commandes || []).map((c, i) => `<div class="cmd"><div class="t"><b>${esc(c.titre)}</b><button data-i="${i}">Copier</button></div><pre>${esc(c.cmd.replace(/\{nom\}/g, nom).replace(/\{ip\}/g, ip))}</pre></div>`).join('');
+  box.querySelectorAll('button').forEach(b => b.onclick = () => { const c = t.commandes[+b.dataset.i]; navigator.clipboard.writeText(c.cmd.replace(/\{nom\}/g, nom).replace(/\{ip\}/g, ip)).then(() => { b.textContent = 'Copié ✓'; setTimeout(() => b.textContent = 'Copier', 1500); }); });
+}
+function showType(id) {
+  addType = id; ipSel = ''; addMsg('');
+  const t = AIDE.find(x => x.id === id);
+  $('addTypes').querySelectorAll('button').forEach(b => b.classList.toggle('sel', b.dataset.id === id));
+  let h = `<h3>${esc(t.titre)}</h3><p class="mut">${esc(t.resume)}</p><b>Aide-mémoire</b><ol>${t.etapes.map(e => `<li>${esc(e)}</li>`).join('')}</ol>`;
+  if (t.assistant === 'auto') h += `<div class="assist"><button id="bScan" class="on">🔍 Chercher les caméras de mes réseaux</button> <span class="mut">(1 à 2 min — rien n'est ajouté sans que vous le cochiez)</span><div id="scanProg" class="mut" style="margin-top:6px"></div><div id="scanRes"></div></div>`;
+  else h += `<label>Nom de la caméra : <input id="addNom" type="text" maxlength="60" placeholder="ex. Garage" value="${esc(addNom)}"></label>`;
+  if (t.assistant === 'usb') h += `<div class="assist"><button id="bDetUsb">🔍 Rechercher les caméras USB</button><div id="usbRes" class="mut" style="margin-top:6px"></div></div>`;
+  if (t.assistant === 'reseau') h += `<div class="assist"><button id="bDetNet">🔍 Rechercher sur le réseau (≈ 15 s)</button><div id="netRes" class="mut" style="margin-top:6px"></div></div>`;
+  if (t.exemples) h += `<b>Adresses de flux courantes</b> <span class="mut">(exemples, à vérifier dans la notice)</span><ul>${t.exemples.map(e => `<li><code>${esc(e)}</code></li>`).join('')}</ul>`;
+  h += `<div id="cmds"></div>`;
+  if (t.notes) h += `<p class="mut note">${esc(t.notes)}</p>`;
+  $('addBody').innerHTML = h;
+  if ($('addNom')) $('addNom').oninput = () => { addNom = $('addNom').value; renderCmds(); };
+  if ($('bScan')) $('bScan').onclick = scanAuto;
+  if ($('bDetUsb')) $('bDetUsb').onclick = detectUsb;
+  if ($('bDetNet')) $('bDetNet').onclick = detectNet;
+  renderCmds();
+}
+async function detectUsb() {
+  const r = $('usbRes'); r.textContent = 'Recherche…'; addMsg('');
+  let d; try { d = await (await fetch('/api/detect', { cache: 'no-store' })).json(); if (d.erreur) throw new Error(d.erreur); } catch (e) { r.textContent = 'Échec : ' + e.message; return; }
+  const deja = new Set(CAMS.map(c => c.nom));
+  if (!d.usb.length) { r.textContent = 'Aucune caméra USB détectée : vérifiez le branchement et les étapes 1 à 3.'; return; }
+  r.innerHTML = d.usb.map((u, i) => `<div class="it"><label><input type="radio" name="usbdev" value="${i}" ${i === 0 ? 'checked' : ''}> <b>${esc(u.nom)}</b></label>${u.micro ? `<label><input type="checkbox" class="usbmic" data-i="${i}"> avec le son (${esc(u.micro)})</label>` : '<span class="mut">pas de micro</span>'}</div>`).join('') + '<div style="margin-top:6px"><button id="bAddUsb" class="on">Ajouter cette caméra</button></div>';
+  $('bAddUsb').onclick = async () => {
+    const i = +document.querySelector('input[name=usbdev]:checked').value, u = d.usb[i];
+    if (!addNom.trim()) { addMsg('Donnez d\'abord un nom à la caméra.', 'bad'); $('addNom').focus(); return; }
+    const mic = document.querySelector(`.usbmic[data-i="${i}"]`);
+    addMsg('Test de la caméra et ajout en cours (quelques secondes)…'); $('bAddUsb').disabled = true;
+    try {
+      const resp = await fetch('/api/add-usb', { method: 'POST', headers: { 'X-Camera': '1', 'Content-Type': 'application/json' }, body: JSON.stringify({ nom: addNom.trim(), device: u.nom, audio: mic && mic.checked ? u.micro : '' }) });
+      const j = await resp.json(); if (!resp.ok) throw new Error(j.erreur || 'Erreur');
+      addMsg('✓ ' + j.message, 'ok'); await loadCams();
+    } catch (e) { addMsg('Échec : ' + e.message, 'bad'); $('bAddUsb').disabled = false; }
+  };
+}
+async function detectNet() {
+  const r = $('netRes'); r.textContent = 'Recherche sur le réseau local (ONVIF + ports RTSP 554/8554)…';
+  let d; try { d = await (await fetch('/api/detect?reseau=1', { cache: 'no-store' })).json(); if (d.erreur) throw new Error(d.erreur); } catch (e) { r.textContent = 'Échec : ' + e.message; return; }
+  if (!d.reseau.length) { r.textContent = 'Rien trouvé. La caméra (ou le PC qui la partage) doit être allumée, sur le même réseau, avec RTSP/ONVIF activé ; sinon entrez son adresse IP à la main dans la commande.'; return; }
+  r.innerHTML = d.reseau.map(x => `<div class="it"><b>${esc(x.ip)}</b><span>${x.onvif ? 'ONVIF · ' : ''}ports RTSP : ${esc(x.ports.join(', ') || '—')}${x.info ? ' · ' + esc(x.info) : ''}</span><button data-ip="${esc(x.ip)}">Utiliser cette adresse</button></div>`).join('');
+  r.querySelectorAll('button').forEach(b => b.onclick = () => { ipSel = b.dataset.ip; renderCmds(); addMsg('Adresse ' + ipSel + ' insérée dans les commandes ci-dessous.', 'ok'); });
+}
+/* ---------- Recherche automatique : résultats à cocher ---------- */
+const ETATS = { ouvert: 'sans mot de passe', protege: 'mot de passe requis', 'rtsp-inconnu': 'adresse du flux inconnue', 'onvif-seulement': 'répond, mais pas en RTSP' };
+let scanItems = [];
+async function scanAuto() {
+  const prog = $('scanProg'), res = $('scanRes'); res.innerHTML = ''; addMsg(''); $('bScan').disabled = true;
+  try {
+    await fetch('/api/scan-start', { method: 'POST', headers: { 'X-Camera': '1', 'Content-Type': 'application/json' }, body: '{}' });
+    let s;
+    for (;;) {
+      s = await (await fetch('/api/scan-status', { cache: 'no-store' })).json();
+      prog.textContent = (s.progress || []).slice(-3).join(' · ') || 'Recherche…';
+      if (s.etat === 'fini') break;
+      await new Promise(r => setTimeout(r, 1500));
+    }
+    if (s.erreur) { prog.textContent = ''; addMsg(s.erreur, 'bad'); $('bScan').disabled = false; return; }
+    scanItems = (s.resultat && s.resultat.resultat) || [];
+    prog.textContent = 'Réseaux scannés : ' + ((s.resultat && s.resultat.reseaux) || []).join(', ') + ' — ' + scanItems.length + ' appareil(s) trouvé(s).';
+    renderScan();
+  } catch (e) { addMsg('Échec : ' + e.message, 'bad'); }
+  $('bScan').disabled = false;
+}
+function renderScan() {
+  const res = $('scanRes');
+  if (!scanItems.length) { res.innerHTML = '<p class="mut">Aucune caméra RTSP/ONVIF trouvée. Elle doit être allumée, joignable depuis ce PC (même routeur ou VPN), avec RTSP/ONVIF activé. Les caméras qui ne marchent qu’avec leur application (nuage) ne sont pas détectables ainsi : voir les autres types.</p>'; return; }
+  res.innerHTML = scanItems.map((x, i) => {
+    const nom = esc(x.info ? 'Caméra ' + x.ip + ' (' + x.info + ')' : 'Caméra ' + x.ip);
+    let champs = '';
+    if (x.deja) champs = '<span class="mut">déjà dans la surveillance</span>';
+    else {
+      if (x.port == null) champs += `<label>port <input type="text" data-k="port" data-i="${i}" size="5" value="554"></label> `;
+      if (x.etat === 'protege') champs += `<label>utilisateur <input type="text" data-k="u" data-i="${i}" size="10" autocomplete="off"></label> <label>mot de passe <input type="text" data-k="p" data-i="${i}" type="password" size="12" autocomplete="new-password"></label> `;
+      if (x.etat !== 'ouvert') champs += `<label>adresse du flux <input type="text" data-k="chemin" data-i="${i}" size="22" placeholder="${x.etat === 'protege' ? 'laisser vide = automatique' : 'ex. stream1'}"></label>`;
+    }
+    return `<div class="it" style="flex-wrap:wrap"><label><input type="checkbox" class="scanSel" data-i="${i}" ${x.deja ? 'disabled' : ''}> <b>${esc(x.ip)}${x.port ? ':' + x.port : ''}</b></label><span class="mut">${esc(ETATS[x.etat] || x.etat)}${x.mac ? ' · ' + esc(x.mac) : ''}</span><input type="text" data-k="nom" data-i="${i}" value="${nom}" maxlength="60" size="28" ${x.deja ? 'disabled' : ''}> ${champs}</div>`;
+  }).join('') + '<div style="margin-top:8px"><button id="bScanAdd" class="on">Ajouter les caméras cochées</button> <span class="mut">Les mots de passe sont chiffrés (Windows) et jamais écrits en clair ; une seule tentative par caméra, aucun mot de passe n’est deviné.</span></div>';
+  $('bScanAdd').onclick = scanAdd;
+}
+async function scanAdd() {
+  const g = (i, k) => { const e = document.querySelector(`#scanRes input[data-k="${k}"][data-i="${i}"]`); return e ? e.value : ''; };
+  const items = [...document.querySelectorAll('.scanSel:checked')].map(c => {
+    const i = +c.dataset.i, x = scanItems[i];
+    return { ip: x.ip, port: +(x.port || g(i, 'port') || 554), mac: x.mac, nom: g(i, 'nom'), chemin: g(i, 'chemin') || x.chemin || '', utilisateur: g(i, 'u'), mot_de_passe: g(i, 'p') };
+  });
+  if (!items.length) { addMsg('Cochez au moins une caméra.', 'bad'); return; }
+  addMsg('Test et ajout en cours (quelques secondes par caméra)…'); $('bScanAdd').disabled = true;
+  try {
+    const resp = await fetch('/api/scan-add', { method: 'POST', headers: { 'X-Camera': '1', 'Content-Type': 'application/json' }, body: JSON.stringify({ items }) });
+    const j = await resp.json(); if (!resp.ok) throw new Error(j.erreur || 'Erreur');
+    document.querySelectorAll('#scanRes input[type=password]').forEach(e => e.value = '');
+    const ok = j.resultats.filter(r => r.ok).map(r => r.ip), ko = j.resultats.filter(r => !r.ok);
+    scanItems.forEach(x => { if (ok.includes(x.ip)) x.deja = true; });
+    renderScan();
+    addMsg((ok.length ? '✓ Ajoutée(s) : ' + ok.join(', ') + '. ' : '') + ko.map(r => '✗ ' + r.ip + ' : ' + r.message).join(' — '), ko.length ? 'bad' : 'ok');
+    await loadCams();
+  } catch (e) { addMsg('Échec : ' + e.message, 'bad'); $('bScanAdd').disabled = false; }
+}
+$('bAdd').onclick = openAdd;
+$('addClose').onclick = () => $('addModal').style.display = 'none';
+$('addModal').addEventListener('click', e => { if (e.target.id === 'addModal') $('addModal').style.display = 'none'; });
+
+/* ---------- Boucle ---------- */
+setInterval(() => { $('horloge').textContent = fmtD(position()); if (win.follow) win.endMs = Date.now(); drawTL(); }, 500);
+setInterval(refresh, 15000);
+setInterval(loadCams, 30000);
+loadCams().then(() => { sizeCanvas(); drawTL(); });
+new ResizeObserver(() => { sizeCanvas(); drawTL(); }).observe(tl);
+</script>
+</body>
+</html>

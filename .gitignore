@@ -1,0 +1,14 @@
+# Donnees personnelles et fichiers generes : jamais dans git
+/cameras.json
+/reseaux.json
+/secrets/
+/sdk/
+/avd/
+/userhome/
+*.exe
+*.log
+*.dpapi
+partage-empreinte.txt
+__pycache__/
+*.bak
+*.tmp

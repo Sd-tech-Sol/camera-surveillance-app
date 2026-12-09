@@ -1,0 +1,172 @@
+{
+  "types": [
+    {
+      "id": "auto",
+      "titre": "Recherche automatique (tout mon réseau)",
+      "resume": "Cherche les caméras RTSP/ONVIF du réseau, affiche la liste à cocher, puis ajoute celles que vous choisissez.",
+      "assistant": "auto",
+      "etapes": [
+        "Cliquez sur « Chercher les caméras de mes réseaux » : le PC scanne le réseau où il est connecté (détecté à chaque fois : ça marche partout, même après un déménagement), ceux de reseaux.json et ceux qu'il joint par routeur ou VPN. Adresses privées seulement, jamais Internet.",
+        "Vous choisissez à la main, en cochant, les caméras à ajouter (les vôtres ou non : rien n'est ajouté sans votre coche).",
+        "Caméra sans mot de passe : cochez et ajoutez. Caméra protégée : saisissez l'utilisateur et le mot de passe (une seule tentative, rien n'est deviné ; chiffré, jamais en clair).",
+        "Si l'adresse du flux n'est pas trouvée, entrez-la (voir « Caméra IP » pour les exemples par marque).",
+        "Si la caméra change d'adresse IP plus tard, elle est retrouvée automatiquement par son adresse MAC."
+      ],
+      "commandes": [
+        {
+          "titre": "Rechercher et ajouter",
+          "cmd": "cd \"{racine}\\scripts\"\npython chercher_cameras.py"
+        },
+        {
+          "titre": "Enregistrer un autre de vos réseaux (une fois)",
+          "cmd": "cd \"{racine}\\scripts\"\npython chercher_cameras.py --ajouter-reseau 192.168.2.0/24"
+        },
+        {
+          "titre": "Sans rien ajouter (simulation)",
+          "cmd": "cd \"{racine}\\scripts\"\npython chercher_cameras.py --simuler"
+        }
+      ],
+      "notes": "Trouve les caméras qui exposent RTSP (ports 554, 8554, 10554, 555) ou ONVIF. Les caméras « nuage » qui ne marchent qu'avec leur application (comme certaines caméras Wi-Fi avec l\u0027application OSAIO) n'exposent pas RTSP : elles ne sont pas détectables ainsi. ONVIF ne traverse pas les routeurs : sur un autre réseau, seuls les ports RTSP sont cherchés. Testé avec de fausses caméras (ouverte, protégée, mot de passe refusé) ; pas encore testé avec de vraies caméras IP."
+    },
+    {
+      "id": "usb-local",
+      "titre": "Caméra USB sur ce PC",
+      "resume": "Webcam, caméra de capture, carte HDMI/AV vers USB, caméra d'inspection… tout ce que Windows voit comme une caméra.",
+      "assistant": "usb",
+      "etapes": [
+        "Branchez la caméra directement sur ce PC (évitez un hub USB non alimenté ; un câble court de bonne qualité).",
+        "Windows : Paramètres > Confidentialité et sécurité > Caméra : activez « Accès à la caméra » et « Laisser les applications de bureau accéder à votre caméra ».",
+        "Fermez les applications qui utilisent déjà la caméra (Teams, Zoom, OBS, Appareil photo) : une caméra ne sert qu'à une application à la fois.",
+        "Cliquez sur « Rechercher les caméras USB » ci-dessous, choisissez la caméra (cochez son micro pour enregistrer le son), donnez-lui un nom, puis « Ajouter ».",
+        "L'enregistrement démarre aussitôt : la caméra apparaît en onglet (touches 1 à 9) et dans la mosaïque. La durée de conservation se règle dans ⚙ Stockage.",
+        "Si elle est débranchée, la pastille de son onglet devient rouge ; l'enregistrement reprend tout seul au rebranchement."
+      ],
+      "commandes": [
+        {
+          "titre": "Équivalent en ligne de commande (PowerShell)",
+          "cmd": "cd \"{racine}\\scripts\"\n.\\Detecter-Cameras.ps1\n.\\Ajouter-Camera.ps1 -Type usb -Nom \"{nom}\" -Device \"Nom exact de la caméra\" -Audio \"Nom du micro\""
+        }
+      ],
+      "notes": "Encodage H.264 par la carte graphique NVIDIA si elle est présente (mesuré : ≈ 2,5 % du processeur pour une webcam 720p à 30 i/s), sinon par le processeur. Débit 2,5 Mbit/s ≈ 1 Go par heure."
+    },
+    {
+      "id": "usb-reseau",
+      "titre": "Caméra USB sur un autre PC du réseau",
+      "resume": "La caméra est branchée sur un autre PC Windows de la maison : cet autre PC la partage sur le réseau local, protégée par mot de passe.",
+      "assistant": "reseau",
+      "etapes": [
+        "Copiez le dossier « {racine}\\kit-autre-pc » sur l'autre PC (clé USB ou partage réseau).",
+        "Sur l'autre PC, installez FFmpeg : winget install Gyan.FFmpeg.Essentials (puis fermez et rouvrez PowerShell).",
+        "Branchez la caméra sur l'autre PC, et autorisez-y l'accès caméra des applications de bureau (Paramètres > Confidentialité et sécurité > Caméra).",
+        "Sur l'autre PC, dans PowerShell, dans le dossier copié : .\\Partager-Camera.ps1 -Lister, puis .\\Partager-Camera.ps1 -Camera \"Nom exact\". Un mot de passe est affiché UNE seule fois : notez-le (utilisateur : camera). L'adresse à utiliser s'affiche aussi.",
+        "Pare-feu de l'autre PC : le script affiche la commande à exécuter en administrateur (une seule règle : ce port, réseau local seulement), ou utilisez l'option -OuvrirPareFeu.",
+        "Ici, cliquez « Rechercher sur le réseau » pour retrouver l'adresse (port 8554), puis lancez la commande ci-dessous. Le mot de passe est demandé de façon masquée et chiffré (jamais écrit en clair).",
+        "Pour que le partage démarre tout seul avec l'autre PC : raccourci dans son dossier Démarrage (voir LISEZMOI.txt du kit)."
+      ],
+      "commandes": [
+        {
+          "titre": "Sur l'autre PC",
+          "cmd": "cd \"chemin\\du\\kit-autre-pc\"\n.\\Partager-Camera.ps1 -Lister\n.\\Partager-Camera.ps1 -Camera \"Nom exact de la caméra\" -Micro \"Nom du micro (facultatif)\""
+        },
+        {
+          "titre": "Sur ce PC",
+          "cmd": "cd \"{racine}\\scripts\"\n.\\Ajouter-Camera.ps1 -Type rtsp -Nom \"{nom}\" -Url rtsp://{ip}:8554/camera -Utilisateur camera"
+        }
+      ],
+      "notes": "Le flux circule non chiffré sur le réseau local, protégé par mot de passe : ne jamais l'ouvrir sur Internet (aucune redirection de port sur le routeur). Testé ici avec une source de test sur l'adresse réseau du PC : accès refusé sans mot de passe, avec mauvais mot de passe, et en publication ; enregistrement et direct corrects avec le bon mot de passe."
+    },
+    {
+      "id": "ip",
+      "titre": "Caméra IP (Wi-Fi ou câble) — RTSP / ONVIF",
+      "resume": "Caméra de surveillance d'une autre marque (Hikvision, Dahua, Reolink, Tapo, Axis, Foscam…). Aucun émulateur : FFmpeg lit directement le flux ; c'est la solution la plus légère et la meilleure qualité.",
+      "assistant": "reseau",
+      "etapes": [
+        "Connectez la caméra au réseau (câble, ou Wi-Fi avec l'application du fabricant).",
+        "Dans l'application ou la page web de la caméra, activez RTSP / ONVIF et créez un utilisateur et un mot de passe dédiés (beaucoup de caméras le désactivent par défaut).",
+        "Trouvez son adresse IP : bouton « Rechercher sur le réseau » ci-dessous, ou la liste des appareils de votre routeur (lecture seule : rien n'est modifié sur le routeur).",
+        "Trouvez l'adresse du flux : exemples courants ci-dessous (à vérifier dans la notice : cherchez « RTSP »). Préférez le flux principal pour la qualité, le flux secondaire pour économiser l'espace.",
+        "Lancez la commande ci-dessous. Le mot de passe est demandé de façon masquée, chiffré (DPAPI), et le flux est testé avant l'ajout : s'il échoue, rien n'est ajouté.",
+        "La caméra apparaît en onglet et dans la mosaïque ; la durée de conservation se règle dans ⚙ Stockage."
+      ],
+      "commandes": [
+        {
+          "titre": "Sur ce PC",
+          "cmd": "cd \"{racine}\\scripts\"\n.\\Ajouter-Camera.ps1 -Type rtsp -Nom \"{nom}\" -Url rtsp://{ip}:554/chemin-du-flux -Utilisateur utilisateur"
+        }
+      ],
+      "exemples": [
+        "Hikvision : rtsp://IP:554/Streaming/Channels/101 (principal), …/102 (secondaire)",
+        "Dahua / Amcrest : rtsp://IP:554/cam/realmonitor?channel=1&subtype=0 (subtype=1 : secondaire)",
+        "Reolink : rtsp://IP:554/h264Preview_01_main (…_sub : secondaire)",
+        "TP-Link Tapo : rtsp://IP:554/stream1 (stream2 : secondaire) ; compte caméra à créer dans l'application Tapo",
+        "Axis : rtsp://IP/axis-media/media.amp",
+        "Foscam : rtsp://IP:88/videoMain"
+      ],
+      "notes": "Le flux est copié tel quel (aucun réencodage) : très peu de calcul. L'adresse ne doit jamais contenir le mot de passe. La détection réseau ne trouve que les caméras qui répondent à ONVIF ou qui ont le port RTSP 554/8554 ouvert. Elle n'a pas pu être testée ici avec une vraie caméra IP."
+    },
+    {
+      "id": "flux",
+      "titre": "Téléphone, Raspberry Pi ou autre flux (RTSP, HTTP/MJPEG)",
+      "resume": "Un vieux téléphone transformé en caméra, une caméra Raspberry Pi, une caméra qui ne propose qu'un flux web MJPEG…",
+      "assistant": "reseau",
+      "etapes": [
+        "Téléphone : installez une application de caméra IP qui propose un flux RTSP ou MJPEG (par exemple « IP Webcam » sur Android, qui donne une adresse du type http://IP:8080/video). Laissez le téléphone branché et l'écran réglé pour ne pas s'éteindre.",
+        "Raspberry Pi : MediaMTX sait publier directement la caméra du Pi (source rpiCamera) ; l'adresse est alors rtsp://IP-du-Pi:8554/nom-du-chemin.",
+        "Notez l'adresse du flux. Si elle commence par rtsp:// elle est copiée sans réencodage ; si elle commence par http:// (MJPEG) elle est réencodée en H.264 (un peu plus de calcul, fait par la carte graphique si possible).",
+        "Lancez la commande ci-dessous (avec -Utilisateur seulement si le flux demande un mot de passe).",
+        "Prévoyez une adresse IP fixe pour l'appareil (réservation DHCP dans le routeur, à faire par vous) : sinon l'adresse peut changer au redémarrage."
+      ],
+      "commandes": [
+        {
+          "titre": "Flux HTTP / MJPEG sans mot de passe",
+          "cmd": "cd \"{racine}\\scripts\"\n.\\Ajouter-Camera.ps1 -Type rtsp -Nom \"{nom}\" -Url http://{ip}:8080/video"
+        },
+        {
+          "titre": "Flux RTSP avec mot de passe",
+          "cmd": "cd \"{racine}\\scripts\"\n.\\Ajouter-Camera.ps1 -Type rtsp -Nom \"{nom}\" -Url rtsp://{ip}:8554/chemin -Utilisateur utilisateur"
+        }
+      ],
+      "notes": "Le flux HTTP/MJPEG a été testé ici avec une source de test locale (enregistrement et direct corrects), pas avec un vrai téléphone."
+    },
+    {
+      "id": "osaio-emulateur",
+      "titre": "Autre caméra OSAIO (nouvel émulateur Android)",
+      "resume": "Une autre caméra qui ne marche qu'avec l'application OSAIO, comme la première. Chaque émulateur supplémentaire coûte environ 3,7 Go de mémoire et 6 % du processeur.",
+      "assistant": null,
+      "etapes": [
+        "Lancez la commande « Créer l'émulateur » ci-dessous : elle crée un émulateur vierge et démarre son enregistrement.",
+        "Ouvrez sa fenêtre : .\\Fenetre-Android.ps1 -Avd Camera-<id> (l'émulateur redémarre avec une fenêtre ; à la fermeture, tout repasse en arrière-plan).",
+        "Dans l'émulateur : installez OSAIO depuis le Play Store, connectez-vous avec VOTRE compte (code reçu par courriel : à saisir vous-même), ajoutez la caméra puis ouvrez-la en plein écran.",
+        "Dans cameras.json, passez « ouvrir_osaio » à true (ou supprimez la ligne) pour que l'ouverture de la caméra soit automatique aux prochains démarrages.",
+        "Fermez la fenêtre : l'enregistrement et le direct continuent en arrière-plan."
+      ],
+      "commandes": [
+        {
+          "titre": "Créer l'émulateur",
+          "cmd": "cd \"{racine}\\scripts\"\n.\\Ajouter-Camera.ps1 -Type android -Nom \"{nom}\" -NouvelEmulateur"
+        }
+      ],
+      "notes": "Création de l'émulateur vierge et démarrage vérifiés ici ; il passe à l'état « device » après le redémarrage avec fenêtre. Je n'ai pas installé OSAIO dans ce second émulateur (connexion personnelle)."
+    },
+    {
+      "id": "osaio-mosaique",
+      "titre": "Plusieurs caméras OSAIO dans le même émulateur (mosaïque OSAIO)",
+      "resume": "Plus léger qu'un émulateur par caméra : OSAIO affiche plusieurs caméras sur l'écran de l'émulateur existant et chaque case est découpée en enregistrement séparé.",
+      "assistant": null,
+      "etapes": [
+        "Ouvrez la fenêtre de l'émulateur : .\\Fenetre-Android.ps1, puis dans OSAIO affichez les caméras en mosaïque (quadrillage).",
+        "Repérez la case de la caméra : l'écran est de 1280×720 ; une case en haut à droite d'une mosaïque 2×2 correspond à x=640, y=0, largeur=640, hauteur=360.",
+        "Lancez la commande ci-dessous avec ces valeurs « x,y,largeur,hauteur ». La zone est réencodée en H.264 (définition = celle de la case).",
+        "Vérifiez dans le tableau de bord que la bonne case s'affiche ; sinon ajustez « crop » dans cameras.json.",
+        "Attention : l'ouverture automatique de OSAIO ne gère qu'une caméra ; la mosaïque se règle à la main une fois et OSAIO la retient."
+      ],
+      "commandes": [
+        {
+          "titre": "Ajouter la case",
+          "cmd": "cd \"{racine}\\scripts\"\n.\\Ajouter-Camera.ps1 -Type android -Nom \"{nom}\" -Avd CameraAndroid -Crop \"640,0,640,360\""
+        }
+      ],
+      "notes": "Le découpage a été testé ici sur une caméra OSAIO (flux 640×360 enregistré et diffusé en direct). La disposition de la mosaïque OSAIO elle-même n'a pas été testée avec plusieurs vraies caméras."
+    }
+  ]
+}
