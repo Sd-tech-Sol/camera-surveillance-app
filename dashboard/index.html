@@ -94,7 +94,7 @@
 </header>
 
 <div id="scene"><div id="cadre"><video id="v" playsinline muted crossorigin="anonymous"></video></div>
-  <div id="zoomInfo"></div><div id="msg"><span></span></div></div>
+  <div id="zoomInfo"></div><div id="demar" style="display:none;position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:5;background:#f5a623;color:#111;padding:8px 14px;border-radius:8px;font-weight:600;max-width:90%;text-align:center"></div><div id="msg"><span></span></div></div>
 <div id="mosaic"></div>
 
 <div class="barre ctl">
@@ -179,6 +179,7 @@ async function refresh() {
     if (r.cam !== CAM) return;
     segs = r.segments;
     const tot = segs.reduce((a, s) => a + s.size, 0);
+    showGaps();
     loadMotion();
     $('infoStock').textContent = segs.length ? `· ${segs.length} fichiers, ${(tot / 1e9).toFixed(1)} Go, depuis ${fmtD(segs[0].start)}` : '· aucun enregistrement';
   } catch (e) { say('Serveur indisponible'); }
@@ -600,6 +601,30 @@ async function scanAdd() {
     addMsg((ok.length ? '✓ Ajoutée(s) : ' + ok.join(', ') + '. ' : '') + ko.map(r => '✗ ' + r.ip + ' : ' + r.message).join(' — '), ko.length ? 'bad' : 'ok');
     await loadCams();
   } catch (e) { addMsg('Échec : ' + e.message, 'bad'); $('bScanAdd').disabled = false; }
+}
+/* ---------- Démarrage en cours (Android puis l'application) ---------- */
+let enDemarrage = false;
+async function pollEtat() {
+  try {
+    const r = await fetch('/api/etat', { cache: 'no-store' }); if (!r.ok) return;
+    const e = await r.json(), b = $('demar');
+    if (e.phase !== 'pret') { enDemarrage = true; b.textContent = '⏳ Démarrage en cours : ' + e.texte + '. Inutile de fermer : l’image arrive toute seule.'; b.style.display = 'block'; }
+    else { b.style.display = 'none'; if (enDemarrage) { enDemarrage = false; if (mode === 'live') goLive(); } }
+  } catch (x) {}
+}
+pollEtat(); setInterval(pollEtat, 3000);
+
+/* ---------- Arrêts d'enregistrement : les montrer au lieu d'une ligne de temps vide ---------- */
+let gapVu = '';
+function showGaps() {
+  if (!segs.length || gapVu === CAM) return;
+  gapVu = CAM;
+  let trou = null;
+  for (let i = 1; i < segs.length; i++) if (segs[i].start - segs[i - 1].end > 5 * 60e3 && segs[i].start > Date.now() - 24 * 3600e3) trou = [segs[i - 1].end, segs[i].start];
+  if (!trou) return;
+  const besoin = (Date.now() - trou[0]) / 3600e3 + 1;
+  if (besoin > win.hours) { win.hours = [6, 12, 24, 48].find(x => x >= besoin) || 48; $('fen').value = String(win.hours); drawTL(); }
+  say('Aucun enregistrement entre ' + fmtH(trou[0]) + ' et ' + fmtH(trou[1]) + ' (système arrêté). Les enregistrements d’avant sont à gauche sur la ligne de temps.', 15000);
 }
 $('bAdd').onclick = openAdd;
 $('addClose').onclick = () => $('addModal').style.display = 'none';

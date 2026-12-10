@@ -26,7 +26,7 @@ cd CameraSurveillance
 .\Installer.ps1                            # installation complète
 .\Installer.ps1 -SansAndroid               # caméras RTSP / USB seulement (~110 Mo, aucun émulateur)
 ```
-Options : `-Dossier D:\Cameras` (où ranger enregistrements et exports), `-DemarrageAuto` (tâche planifiée à l'ouverture de session, votre compte, sans droits élevés).
+Options : `-Dossier D:\Cameras` (où ranger enregistrements et exports), `-DemarrageAuto` (tâche planifiée : démarrage à l'ouverture de session, puis vérification toutes les 5 minutes qui relance seulement ce qui est tombé ; votre compte, sans droits élevés). Pour arrêter la surveillance pour de bon, désactivez d'abord la tâche `Camera-Surveillance-Demarrage`.
 
 L'installeur ne télécharge que depuis les sources officielles et **vérifie les sommes de contrôle** : Android Emulator, platform-tools et image Android 14 Google Play depuis `dl.google.com` (SHA-1 du catalogue de Google) ; MediaMTX depuis les versions officielles du projet (version et SHA-256 épinglés dans `Installer.ps1`). Il ne touche ni au pare-feu, ni à Windows Defender, ni au routeur, et ne crée aucun compte.
 

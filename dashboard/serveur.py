@@ -427,6 +427,17 @@ def _scan_job():
     scan["etat"] = "fini"
 
 
+def etat_demarrage():
+    """Phase du démarrage écrite par scripts/Lancer-Camera.ps1 (ignorée si elle date de plus de 4 minutes)."""
+    try:
+        d = json.loads((HERE.parent / "etat-demarrage.json").read_text(encoding="utf-8-sig"))
+        if d.get("phase") != "pret" and time.time() - float(d.get("maj", 0)) < 240:
+            return {"phase": str(d.get("phase")), "texte": str(d.get("texte", ""))[:120]}
+    except Exception:  # noqa: BLE001
+        pass
+    return {"phase": "pret", "texte": ""}
+
+
 def scan_start():
     with scan_lock:
         if scan["etat"] == "en cours" and time.time() - scan["debut"] < 600:
@@ -549,6 +560,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json({"dir": str(ed), "items": items})
             if p == "/api/detect":
                 return self.send_json(detect((q.get("reseau") or ["0"])[0] == "1"))
+            if p == "/api/etat":
+                return self.send_json(etat_demarrage())
             if p == "/api/scan-status":
                 return self.send_json(scan_status())
             if p == "/api/aide":

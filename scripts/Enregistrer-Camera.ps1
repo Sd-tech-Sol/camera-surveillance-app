@@ -1,4 +1,4 @@
-# Enregistrement en boucle d'UNE camera (-Id) vers <dossier_enregistrements>\<id>\ (cameras.json) (fichiers de 10 min, les plus vieux supprimes).
+﻿# Enregistrement en boucle d'UNE camera (-Id) vers <dossier_enregistrements>\<id>\ (cameras.json) (fichiers de 10 min, les plus vieux supprimes).
 # Types : android (ecran d'un emulateur ou OSAIO affiche la camera) et rtsp (flux RTSP lu directement par FFmpeg, sans emulateur).
 # Aucun mot de passe en clair : celui d'une camera RTSP est chiffre (DPAPI) dans secrets\<id>.dpapi et n'existe en clair qu'en memoire.
 param(
@@ -44,6 +44,13 @@ function Retrouver-Camera {
       Log "Adresse de la camera retrouvee par son adresse MAC : $h -> $ip"
     }
   } catch { Log "Recherche de la camera par MAC impossible : $($_.Exception.Message)" }
+}
+function Etat-Enregistrement {
+  # "nom|taille reelle" du fichier le plus recent de la camera (le nom contient l'heure : tri par nom).
+  $f = Get-ChildItem $Dossier -Filter 'cam_*.mkv' -File | Sort-Object Name | Select-Object -Last 1
+  if (-not $f) { return '' }
+  try { $s = [IO.File]::Open($f.FullName, 'Open', 'Read', 'ReadWrite'); try { "$($f.Name)|$($s.Length)" } finally { $s.Dispose() } }
+  catch { "$($f.Name)|$($f.Length)" }
 }
 function Config-Courante {
   try { $c = Lire-Cameras; return @{ Cfg = $c; Cam = ($c.cameras | Where-Object { $_.id -eq $Id }) } } catch { return @{ Cfg = $cfg; Cam = $cam } }
@@ -146,7 +153,7 @@ while ($true) {
   }  else { Log "Type inconnu : $($cam.type)"; Start-Sleep 60; continue }
 
   if (-not $echecs) { Log 'Enregistrement actif' }
-  $debut = Get-Date; $n = 0; $echecs = if ($null -eq $echecs) { 0 } else { $echecs }
+  $debut = Get-Date; $progres = $debut; $vuAvant = ''; $n = 0; $echecs = if ($null -eq $echecs) { 0 } else { $echecs }
   while (-not $p.HasExited) {
     Start-Sleep 20
     if (++$n % 3 -eq 0) {
@@ -154,11 +161,12 @@ while ($true) {
       $cc = Config-Courante
       if (-not $cc.Cam -or -not $cc.Cam.actif) { Arreter-Arbre $p; break }
     }
-    # Chien de garde : flux bloque (le processus tourne mais plus rien n'est ecrit)
-    if (((Get-Date) - $debut).TotalSeconds -gt 150) {
-      $dernier = Get-ChildItem $Dossier -Filter 'cam_*.mkv' -File | Sort-Object LastWriteTime | Select-Object -Last 1
-      if (-not $dernier -or $dernier.LastWriteTime -lt (Get-Date).AddSeconds(-120)) { Log 'Aucune donnee depuis 2 min : redemarrage'; Arreter-Arbre $p; break }
-    }
+    # Chien de garde : flux bloque (le processus tourne mais plus rien n'est ecrit).
+    # La taille est lue en OUVRANT le fichier : la liste du dossier garde une taille/date perimee tant que FFmpeg ecrit
+    # (ce qui faisait redemarrer a tort un enregistrement qui fonctionnait).
+    $vu = Etat-Enregistrement
+    if ($vu -ne $vuAvant) { $vuAvant = $vu; $progres = Get-Date }
+    elseif (((Get-Date) - $progres).TotalSeconds -gt 120) { Log 'Aucune donnee depuis 2 min : redemarrage'; Arreter-Arbre $p; break }
   }
   if (((Get-Date) - $debut).TotalSeconds -lt 20) { $echecs++ } else { $echecs = 0 }
   if ($echecs -le 1 -or $echecs % 30 -eq 0) { Log "Enregistrement interrompu (camera debranchee, eteinte ou injoignable ?), nouvelle tentative" }

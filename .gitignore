@@ -12,3 +12,4 @@ partage-empreinte.txt
 __pycache__/
 *.bak
 *.tmp
+etat-demarrage.json

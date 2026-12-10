@@ -4,7 +4,7 @@
 #   .\Installer.ps1 -SansAndroid            cameras RTSP / USB seulement (aucun emulateur : ~110 Mo au lieu de ~7 Go)
 #   .\Installer.ps1 -Verifier               ne telecharge rien : verifie les prerequis et les adresses de telechargement
 #   .\Installer.ps1 -InstallerDependances   installe Python et FFmpeg avec winget s'ils manquent
-#   .\Installer.ps1 -DemarrageAuto          cree la tache planifiee de demarrage a l'ouverture de session (votre compte, sans droits eleves)
+#   .\Installer.ps1 -DemarrageAuto          tache planifiee : demarrage a l'ouverture de session + verification toutes les 5 min (votre compte, sans droits eleves)
 #   .\Installer.ps1 -Dossier D:\Cameras     ou ranger enregistrements / exports (defaut : Videos\CameraSurveillance)
 #
 # Sources officielles uniquement, sommes de controle verifiees :
@@ -182,11 +182,12 @@ else {
   if (-not $SansAndroid) { $s.IconLocation = "$root\sdk\emulator\emulator.exe,0" }
   $s.Save(); Ok "raccourci cree sur le Bureau : Camera Surveillance"
   if ($DemarrageAuto) {
-    $a = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$root\scripts\Lancer-Camera.ps1`" -Silencieux"
+    # conhost --headless : aucune fenetre ne clignote lors de la verification periodique
+    $a = New-ScheduledTaskAction -Execute 'conhost.exe' -Argument "--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$root\scripts\Lancer-Camera.ps1`" -Veille"
     $tr = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME; $tr.Delay = 'PT30S'
     $pr = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType Interactive -RunLevel Limited
-    Register-ScheduledTask -TaskName 'Camera-Surveillance-Demarrage' -Action $a -Trigger $tr -Principal $pr -Force | Out-Null
-    Ok 'tache planifiee creee : demarrage automatique 30 s apres l''ouverture de session'
+    Register-ScheduledTask -TaskName 'Camera-Surveillance-Demarrage' -Action $a -Trigger @($tr, (New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(5) -RepetitionInterval (New-TimeSpan -Minutes 5))) -Principal $pr -Force | Out-Null
+    Ok 'tache planifiee creee : demarrage a l''ouverture de session, puis verification toutes les 5 minutes (relance ce qui est tombe)'
   } else { Info 'demarrage automatique non active (relancez avec -DemarrageAuto pour l''activer)' }
 }
 
