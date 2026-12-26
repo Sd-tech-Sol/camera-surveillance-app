@@ -10,7 +10,7 @@ Clone the repository in PowerShell.
 Check the prerequisites first: this step downloads nothing. Then let winget install Python and FFmpeg if they are missing.
 
 00:00:21.797 --> 00:00:30.779
-Install for R T S P and U S B cameras only, and start it at logon. Leave out the first option to add the Android emulator for app only cameras.
+Install for RTSP and USB cameras only, and start it at logon. Leave out the first option to add the Android emulator for app only cameras.
 
 00:00:31.897 --> 00:00:36.690
 Then double-click the desktop shortcut: recording and the dashboard start in the background.
