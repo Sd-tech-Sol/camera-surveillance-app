@@ -1,8 +1,50 @@
+<div align="center">
+
+<img src="docs/images/logo.svg" width="96" alt="Logo de Camera Surveillance">
+
 # Camera Surveillance
 
-Enregistrement en boucle et tableau de bord pour **vos propres** caméras, sous Windows 10/11, avec des outils libres et officiels.
+### Tes caméras, enregistrées sur ton propre PC.
 
-*Read this in [English](README.md).*
+Enregistrement en boucle pour les caméras RTSP/ONVIF, USB et « appli seulement », et un tableau de bord sur cet ordinateur seulement :
+direct, retour sur une ligne du temps, repères de mouvement, zoom et export de clips.
+
+[![Site web](https://img.shields.io/badge/Site_web-videos_%26_guides-ef4444?style=for-the-badge&logo=googlechrome&logoColor=white)](https://sd-tech-sol.github.io/camera-surveillance-app/)
+[![Bande-annonce](https://img.shields.io/badge/Bande--annonce-1:24-fbbf24?style=for-the-badge&logo=youtube&logoColor=black)](https://sd-tech-sol.github.io/camera-surveillance-app/#videos)
+
+![Windows 10 · 11](https://img.shields.io/badge/Windows-10_·_11-0078d4)
+![Python · FFmpeg · MediaMTX](https://img.shields.io/badge/Python_·_FFmpeg_·_MediaMTX-555)
+[![License: MIT](https://img.shields.io/badge/license-MIT-ef4444.svg)](LICENSE)
+
+<img src="docs/images/rewind-preview.webp" alt="Le vrai tableau de bord avec des caméras inventées : retour sur la ligne du temps jusqu'à un repère de mouvement, où un chat inventé traverse une cour dessinée" width="100%">
+
+[Site web](https://sd-tech-sol.github.io/camera-surveillance-app/) ·
+[Vidéos](https://sd-tech-sol.github.io/camera-surveillance-app/#videos) ·
+[Installation](#installation) ·
+[Sous le capot](#sous-le-capot) ·
+[English](README.md) · **Français**
+
+</div>
+
+<table>
+<tr>
+<td width="33%" valign="top"><b>🔁 Enregistrement en boucle</b><br>Conservation par caméra; les plus vieux fichiers partent en premier et une réserve d'espace disque est gardée.</td>
+<td width="33%" valign="top"><b>🎥 Plusieurs types de caméras</b><br>RTSP copié sans réencodage, USB avec encodage NVIDIA quand il est là, caméras « appli seulement » par l'émulateur Android officiel de Google.</td>
+<td width="33%" valign="top"><b>⏪ Retour et mouvement</b><br>Une ligne du temps de 1 à 48 heures avec repères de mouvement et sensibilité réglable.</td>
+</tr>
+<tr>
+<td valign="top"><b>✂️ Clips et captures</b><br>Marque un début et une fin pour garder un clip, ou garde l'image affichée.</td>
+<td valign="top"><b>🔐 Mots de passe protégés</b><br>Chiffrés avec DPAPI de Windows; les URL des flux n'en contiennent jamais.</td>
+<td valign="top"><b>🏠 Cet ordinateur seulement</b><br>Tableau de bord et serveur vidéo sur 127.0.0.1. Pas de télémétrie, pas de service externe.</td>
+</tr>
+</table>
+
+**Nouveau ici?** Regarde la [bande-annonce et trois courts guides](https://sd-tech-sol.github.io/camera-surveillance-app/#videos) (voix anglaise, sous-titres français et anglais),
+filmés dans le vrai tableau de bord avec des caméras inventées et des scènes dessinées.
+
+---
+
+Enregistrement en boucle et tableau de bord pour **vos propres** caméras, sous Windows 10/11, avec des outils libres et officiels.
 
 ## Ce que ça fait
 - **Enregistrement en boucle** par caméra, fichiers de 10 minutes, durée de conservation réglable (les plus vieux sont supprimés, réserve de disque respectée).
@@ -39,6 +81,28 @@ L'installeur ne télécharge que depuis les sources officielles et **vérifie le
 
 ### Caméras RTSP, USB, réseau
 Tableau de bord → **➕ Caméra** : un aide-mémoire par type, des commandes à copier, la recherche des caméras USB et du réseau. En ligne de commande : `scripts\Ajouter-Camera.ps1` (voir l'en-tête du script). Un exemple de configuration est dans `cameras.exemple.json`.
+
+## Sous le capot
+
+```mermaid
+flowchart LR
+    A["Caméras RTSP / ONVIF"] --> F["FFmpeg<br/>fichiers MKV de 10 minutes"]
+    U["Caméras USB"] --> F
+    O["Caméras appli seulement<br/>émulateur Android, sans fenêtre"] --> F
+    A --> X["MediaMTX<br/>direct HLS sur 127.0.0.1"]
+    F --> S["Serveur Python du tableau de bord<br/>127.0.0.1 seulement"]
+    X --> B["Tableau de bord dans ton navigateur<br/>direct · ligne du temps · mouvement · clips"]
+    S --> B
+```
+
+| Partie | Ce qu'elle fait | Technologies |
+|---|---|---|
+| Enregistrement | Un processus FFmpeg par caméra; RTSP copié tel quel, USB encodé sur la carte graphique quand c'est possible | FFmpeg, PowerShell |
+| Direct | HLS à faible latence servi sur 127.0.0.1 | MediaMTX, hls.js |
+| Tableau de bord | Segments, analyse du mouvement, export de clips, stockage, ajout de caméras | Bibliothèque standard Python |
+| Caméras appli seulement | L'appli de la caméra dans l'émulateur officiel de Google, son écran enregistré | Android Emulator |
+| Secrets | Mots de passe des caméras chiffrés pour ton compte Windows | DPAPI |
+| Démarrage auto | Tâche planifiée à l'ouverture de session, qui ne relance que ce qui s'est arrêté, toutes les 5 minutes | Planificateur de tâches |
 
 ## Sécurité et vie privée
 - Tout reste **sur votre ordinateur** : le tableau de bord n'écoute que `127.0.0.1` ; le serveur vidéo (MediaMTX) aussi. Aucune télémétrie ajoutée, aucun service externe.

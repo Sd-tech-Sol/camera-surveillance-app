@@ -1,6 +1,48 @@
+<div align="center">
+
+<img src="docs/images/logo.svg" width="96" alt="Camera Surveillance logo">
+
 # Camera Surveillance
 
-*Read this in [French / en français](README.fr.md).*
+### Your cameras, recorded on your own PC.
+
+Loop recording for RTSP/ONVIF, USB and app-only cameras, and a dashboard on this computer only:
+live view, rewind on a timeline, motion markers, zoom and clip export.
+
+[![Website](https://img.shields.io/badge/Website-videos_%26_guides-ef4444?style=for-the-badge&logo=googlechrome&logoColor=white)](https://sd-tech-sol.github.io/camera-surveillance-app/)
+[![Trailer](https://img.shields.io/badge/Trailer-1:24-fbbf24?style=for-the-badge&logo=youtube&logoColor=black)](https://sd-tech-sol.github.io/camera-surveillance-app/#videos)
+
+![Windows 10 · 11](https://img.shields.io/badge/Windows-10_·_11-0078d4)
+![Python · FFmpeg · MediaMTX](https://img.shields.io/badge/Python_·_FFmpeg_·_MediaMTX-555)
+[![License: MIT](https://img.shields.io/badge/license-MIT-ef4444.svg)](LICENSE)
+
+<img src="docs/images/rewind-preview.webp" alt="The real dashboard with invented cameras: rewinding the timeline to a motion marker, where an invented cat crosses a drawn backyard" width="100%">
+
+[Website](https://sd-tech-sol.github.io/camera-surveillance-app/) ·
+[Videos](https://sd-tech-sol.github.io/camera-surveillance-app/#videos) ·
+[Install](#install) ·
+[Under the hood](#under-the-hood) ·
+**English** · [Français](README.fr.md)
+
+</div>
+
+<table>
+<tr>
+<td width="33%" valign="top"><b>🔁 Loop recording</b><br>Per-camera retention; the oldest files go first and a free-disk reserve is kept.</td>
+<td width="33%" valign="top"><b>🎥 Many camera types</b><br>RTSP copied without re-encoding, USB with NVIDIA encoding when available, app-only cameras through Google's official Android emulator.</td>
+<td width="33%" valign="top"><b>⏪ Rewind and motion</b><br>A 1 to 48-hour timeline with motion markers and adjustable sensitivity.</td>
+</tr>
+<tr>
+<td valign="top"><b>✂️ Clips and snapshots</b><br>Mark a start and an end to save a clip, or save the frame on screen.</td>
+<td valign="top"><b>🔐 Passwords stay locked</b><br>Encrypted with Windows DPAPI; stream URLs never contain them.</td>
+<td valign="top"><b>🏠 This computer only</b><br>Dashboard and video server on 127.0.0.1. No telemetry, no external service.</td>
+</tr>
+</table>
+
+**New here?** Watch the [trailer and three short guides](https://sd-tech-sol.github.io/camera-surveillance-app/#videos) (English voice, English and French subtitles),
+filmed in the real dashboard with invented cameras and drawn scenes.
+
+---
 
 **Loop recording and a local dashboard for your own cameras, on Windows 10/11, using free and official tools.**
 
@@ -39,6 +81,28 @@ The installer downloads only from official sources and **verifies checksums**: A
 
 ### RTSP, USB and network cameras
 Dashboard → **➕ Camera**: a checklist per type, copyable commands, USB and network detection. From the command line: `scripts\Ajouter-Camera.ps1` (see the script header). An example configuration is in `cameras.exemple.json`. (The interface and scripts are in French.)
+
+## Under the hood
+
+```mermaid
+flowchart LR
+    A["RTSP / ONVIF cameras"] --> F["FFmpeg<br/>10-minute MKV files"]
+    U["USB cameras"] --> F
+    O["App-only cameras<br/>Android Emulator, headless"] --> F
+    A --> X["MediaMTX<br/>live HLS on 127.0.0.1"]
+    F --> S["Python dashboard server<br/>127.0.0.1 only"]
+    X --> B["Dashboard in your browser<br/>live · timeline · motion · clips"]
+    S --> B
+```
+
+| Part | What it does | Built with |
+|---|---|---|
+| Recording | One FFmpeg process per camera; RTSP copied as is, USB encoded on the GPU when possible | FFmpeg, PowerShell |
+| Live view | Low-latency HLS served on 127.0.0.1 | MediaMTX, hls.js |
+| Dashboard | Segments, motion analysis, clip export, storage, camera setup | Python standard library |
+| App-only cameras | The camera's own app in Google's official emulator, its screen recorded | Android Emulator |
+| Secrets | Camera passwords encrypted for your Windows account | DPAPI |
+| Autostart | Scheduled task at logon, restarting only what stopped every 5 minutes | Task Scheduler |
 
 ## Security and privacy
 - Everything stays **on your computer**: the dashboard and the video server (MediaMTX) listen on `127.0.0.1` only. No telemetry added, no external service.
