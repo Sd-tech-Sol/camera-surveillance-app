@@ -1,0 +1,17 @@
+WEBVTT
+
+00:00:00.400 --> 00:00:04.030
+Guide 1. Installer Camera Surveillance sous Windows.
+
+00:00:04.930 --> 00:00:07.239
+Clone le dépôt dans PowerShell.
+
+00:00:12.497 --> 00:00:19.865
+Vérifie d'abord les prérequis : cette étape ne télécharge rien. Puis laisse winget installer Python et FFmpeg s'ils manquent.
+
+00:00:21.797 --> 00:00:30.779
+Installe pour les caméras RTSP et USB seulement, avec démarrage à l'ouverture de session. Retire la première option pour ajouter l'émulateur Android des caméras « appli seulement ».
+
+00:00:31.897 --> 00:00:36.690
+Ensuite, double-clique le raccourci du bureau : l'enregistrement et le tableau de bord démarrent en arrière-plan.
+

@@ -1,0 +1,14 @@
+WEBVTT
+
+00:00:00.400 --> 00:00:03.844
+Guide 3. Clips, stockage et caméras.
+
+00:00:04.900 --> 00:00:08.880
+Marque un début et une fin, et garde seulement ce moment comme clip.
+
+00:00:21.900 --> 00:00:28.862
+Choisis combien de temps chaque caméra garde ses enregistrements. Les plus vieux fichiers partent en premier, et une réserve d'espace disque est respectée.
+
+00:00:30.400 --> 00:00:35.692
+Ajoute des caméras RTSP, USB, réseau ou « appli seulement », avec un aide-mémoire pour chaque type.
+
